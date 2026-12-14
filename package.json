@@ -1,0 +1,13 @@
+{
+  "name":"frostmail",
+  "version":"1.0.0",
+  "description":"A winter delivery game for the web",
+  "private":true,
+  "type":"module",
+  "scripts":{
+    "build":"node tools/build.mjs",
+    "test":"node --test"
+  },
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.25.12","@fontsource/barlow-condensed":"5.2.8","@fontsource/dm-sans":"5.2.8","@fontsource/archivo-black":"5.2.6"}
+}
