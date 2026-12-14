@@ -1,11 +1,13 @@
 // Snow keeps the path you drove. Each sealed letter turns its leg into
 // a fast red trail. Crossing a line at an angle unfolds the paper wing.
+import {carve,atmosphere,suspend,resetRig,wingStep,touchDown} from './runners.mjs'
 import {curve,clamp,lerp} from './route.mjs'
 import {stops,station,LIMIT,START,radius,gap,angle,wrap,boots,lake,ground,incline,boardAt,vents,Valley,trackDistance} from './valley.mjs'
 
 export const SAVE_WORLD='valleypost.ink.v1'
 export const TOTAL=station+1
 export const REACH=26
+export const AIRMAIL=[0,1,4,2,5,3,station]
 const good=(n,m)=>Number.isFinite(n)&&n>=0&&n<=m
 const location=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&radius(p.x,p.z)<LIMIT+1
 const valid=i=>Number.isInteger(i)&&i>=0&&i<station
@@ -44,7 +46,7 @@ function checkpoint(s){
 export function bag(data){
   const legs=checkpoint(data)
   const best=key=>good(data?.[key],1e7)&&data[key]>0?data[key]:null
-  const stats={best:best('best'),guidedBest:best('guidedBest')}
+  const stats={best:best('best'),guidedBest:best('guidedBest'),rosette:data?.v===1&&data.rosette===true}
   return {legs,stats}
 }
 export class Thread{
@@ -94,8 +96,9 @@ export class Roam{
     this.s=good(data?.distance,1e8)?data.distance:0
     this.clock=good(data?.clock,1e7)?Math.max(data.clock,legs.at(-1)?.time||0):legs.at(-1)?.time||0
     this.knots=good(data?.knots,1e6)?Math.floor(data.knots):0
+    this.airmail=data?.v===1&&data.airmail===true
     this.bestGlide=good(data?.bestGlide,1e5)?data.bestGlide:0
-    this.at=0;this.events=[]
+    this.at=0;this.airClock=good(data?.airClock,1e7)?data.airClock:this.clock;this.events=[]
     this.phase='go';this.ending=0;this.charge=1;this.lean=0;this.tuck=0
     this.boost=0;this.rest=0;this.flight=0;this.spin=0;this.skid=0;this.knock=0
     this.rewind=0;this.postWait=0;this.cooldown=0;this.actionWait=0
@@ -115,7 +118,7 @@ export class Roam{
       }
     }
     this.rebuild()
-    this.select(this.available(data?.goal)?data.goal:this.nearest())
+    this.select(this.available(data?.goal)?data.goal:this.recommend())
     if(this.completed)this.seek(data?.star)
     if(this.completed&&data?.curtain===true){this.phase='festival';this.record=!!data?.record}
   }
@@ -152,6 +155,13 @@ export class Roam{
   available(id){
     return this.next===station?id===station:valid(id)&&!this.active.has(id)
   }
+  get flightPath(){return AIRMAIL.filter(id=>!this.active.has(id)).map(id=>stops[id])}
+  recommend(){return this.airmail?AIRMAIL.find(i=>this.available(i))??null:this.nearest()}
+  suggest(value){
+    this.airmail=!!value
+    this.select(this.recommend())
+    this.revision++
+  }
   nearest(){
     const choices=stops.filter(h=>this.available(h.id))
     return choices.sort((a,b)=>gap(this,a)-gap(this,b))[0]?.id??null
@@ -171,7 +181,8 @@ export class Roam{
     this.glider=0;this.hang=0;this.flight=0;this.flightLength=0;this.fold=0;this.brakeHold=0
     this.ink=[centre(this)];this.rewind=first?0:.7
     this.power=false;this.moving=false;this.path=[];this.routeTime=0;this.manualT=0
-    this.onBoard=null;this.lastHit=0;this.ramp=0;this.markers=[]
+    this.onBoard=null;this.lastHit=0;this.ramp=0;this.markers=[];this.slip=false;this.skid=this.boost=this.lean=0
+    resetRig(this);atmosphere(this,this.airClock,this.x,this.z,this.yaw)
     this.rebuild()
     if(!first){
       this.events.length=0;this.emit('return')
@@ -189,7 +200,7 @@ export class Roam{
   }
   snapshot(){
     return {v:1,...this.stats,curtain:this.phase==='festival',record:this.record===true,guided:this.guided,goal:this.goal,star:this.star,found:[...this.found],
-      knots:this.knots,bestGlide:this.bestGlide,clock:this.clock,distance:this.s,
+      knots:this.knots,airmail:this.airmail,bestGlide:this.bestGlide,clock:this.clock,airClock:this.airClock,distance:this.s,
       loc:fmt(this),yaw:this.yaw,ink:this.ink.map(fmt),legs:this.legs.map(a=>({...a,path:a.path.map(fmt)}))}
   }
   emit(kind,values={}){this.events.push({kind,...values})}
@@ -212,7 +223,7 @@ export class Roam{
     this.rebuild()
     this.speed*=.74
     this.emit('deliver',{place:id,perfect:frame<=10,air:this.jump>1.5,position:centre(this)})
-    this.select(this.nearest())
+    this.select(this.recommend())
     if(this.completed){
       const k=this.guided?'guidedBest':'best'
       this.record=!this.stats[k]||this.clock<this.stats[k]
@@ -248,11 +259,14 @@ export class Roam{
     this.flightLength=glide?3.65:1.15
     this.glider=glide?1:0
     this.shortFlight=kind==='jump'&&this.z>155&&Math.abs(this.x)<7
-    this.vy=(glide?11.1:5.27)+Math.min(2.65,this.speed*.087)
-    if(this.shortFlight){this.vy*=.65;this.flightLength=2.4}
-    this.jump=kind==='jump'&&this.ramp>.3?this.ramp:.115;this.y=ground(this.x,this.z)+this.jump;this.hang=0
-    this.spin=this.lean*.88
-    this.speed=Math.max(glide?21:10,this.speed+2.55)
+    const runUp=this.trackPitch*this.speed
+    const pad=kind==='jump'?.63:kind==='vent'?.74:1
+    this.vy=clamp((glide?10.84:4.44)+this.speed*.07+runUp*.48,4.5,16)
+    if(this.shortFlight){this.vy*=.63;this.flightLength=2.4}
+    this.jump=kind==='jump'?Math.max(this.ramp,.14):.115;this.y=ground(this.x,this.z)+this.jump;this.hang=0
+    this.spin=this.lean*.48
+    this.speed=Math.max(glide?18:8,this.speed+pad*2.55)
+    this.bumpSpeed-=.7
     this.tripLength=0;this.cooldown=glide?3.95:.94
     this.emit(kind)
   }
@@ -266,6 +280,7 @@ export class Roam{
     this.wave=0;this.wiggle=0
     if(!this.started&&(u.tuck||u.brake||u.steer||u.post||this.power))this.started=true
     if(this.started&&!this.completed)this.clock+=dt
+    if(this.started)this.airClock+=dt
     this.vibe=Math.min(0,this.vibe+dt*.46)
     for(const key of ['rewind','lastHit','knock','postWait','cooldown','rest','actionWait'])this[key]=Math.max(0,this[key]-dt)
     if(u.post&&this.actionWait<=0){
@@ -284,29 +299,23 @@ export class Roam{
     const onSnow=this.jump<.01
     const auto=assisted&&thrust&&(onSnow||this.distance<52)?this.pilot(dt):null
     if(auto){steer=auto.steer;if(!this.completed)this.guided=true}
-    this.lean=lerp(this.lean,steer,1-Math.exp(-dt*8))
     this.tuck=lerp(this.tuck,thrust?1:0,dt*6)
-    const edge=auto?2.1:ice?1.22:1.72
-    const ang=steer*(this.speed<3?2.6:onSnow?edge*(1-.26*clamp(this.speed/29,0,1)):1.03)
-    this.yaw=wrap(this.yaw+ang*dt)
-    const forward=Math.sin(this.yaw),north=-Math.cos(this.yaw)
     const [gx,gz]=incline(this.x,this.z,.88)
-    const slope=gx*forward+gz*north
-    const speed=this.speed
-    const vent=vents.some(d=>(d.by<0||this.active.has(d.by))&&gap(this,d)<7)
+    const sn=Math.sin(this.yaw),cs=Math.cos(this.yaw)
+    const slope=gx*sn-gz*cs,camber=gx*cs+gz*sn
+    let plume=0
+    for(const d of vents)if(d.by<0||this.active.has(d.by)){
+      const d2=(d.x-this.x)**2+(d.z-this.z)**2
+      if(d2<400)plume=Math.max(plume,(1-d2/400)**2)
+    }
+    const vent=plume>.7700
     const chargeIce=ice&&this.active.has(2)
     const gust=(this.active.has(0)&&gap(this,stops[0])<94)||(this.active.has(1)&&gap(this,stops[1])<54)
     const fast=this.slip||chargeIce||gust||this.glider
-    const terminal=fast?33.6:this.terrain==='powder'?18.8:ice?25.5:23.5
+    atmosphere(this,this.airClock,this.x,this.z,this.yaw,plume*4.15)
     this.boost=lerp(this.boost,fast&&thrust?1:0,1-Math.exp(-dt*6))
-    let axis=thrust?Math.max(0,1-(speed/terminal)**2)*(fast?13.6:10.8):0
-    axis-=onSnow?9.2*slope+(ice?.37:this.terrain==='powder'?3.54:1.72)+.0045*speed*speed:1.2
-    if(u.brake)axis-=onSnow?22:7
-    if(auto)axis=clamp((auto.limit-speed)*4,-24,Math.max(5,axis))
-    if(this.speed>.01||thrust)this.speed=clamp(speed+axis*dt,0,terminal+1.45)
-    if(this.speed<.3&&!thrust)this.speed=0
-    this.side=lerp(this.side,auto?0:-steer*this.speed*(ice?.39:.125),1-Math.exp(-dt*(ice?3.3:9.4)))
-    this.skid=Math.min(1,Math.abs(this.side)*.15)
+    this.yaw=wrap(this.yaw+carve(this,dt,{thrust,steer,brake:!!u.brake},auto,slope,camber,fast))
+    const forward=Math.sin(this.yaw),north=-Math.cos(this.yaw)
     this.x+=(forward*this.speed-north*this.side)*dt
     this.z+=(north*this.speed+forward*this.side)*dt
     const distance=radius(this.x,this.z)
@@ -320,16 +329,26 @@ export class Roam{
     for(const b of this.world.local(this.x,this.z)){
       const gapX=this.x-b.x,gapZ=this.z-b.z,d2=gapX*gapX+gapZ*gapZ
       if(d2>=b.r*b.r||this.jump>(b.kind==='rock'?1.42:b.kind==='pine'?10:17))continue
-      const d=Math.sqrt(d2)||.001
-      const vx=gapX/d,vz=gapZ/d
-      this.x=b.x+vx*(b.r+.06);this.z=b.z+vz*(b.r+.06)
-      const tangent=vx*north-vz*forward
-      const into=forward*vx+north*vz
-      if(into<0){
-        if(!this.knock&&this.speed>4){this.emit('impact');this.knock=.46}
-        this.speed*=auto?.64:clamp(1+into*.48,.45,.97)
-        this.side=0
-        this.yaw=wrap(this.yaw+(tangent>0?-1:1)*(.29-.67*into))
+      const d=Math.sqrt(d2)
+      const vx=d>1e-6?gapX/d:-forward,vz=d>1e-6?gapZ/d:-north
+      this.x=b.x+vx*(b.r+.035);this.z=b.z+vz*(b.r+.035)
+      const fn=forward*vx+north*vz,rn=-vx*north+vz*forward
+      const closing=-(fn*this.speed+rn*this.side)
+      if(closing>0){
+        const impulse=closing*(b.kind==='rock'?1.12:1.045)
+        const preserved=Math.hypot(this.speed,this.side)
+        this.speed=clamp((this.speed+impulse*fn)*.95,0,preserved)
+        this.side=clamp((this.side+impulse*rn)*.84,-9,9)
+        if(!this.knock&&closing>2.1){
+          this.emit('impact',{force:Math.min(closing/17,1),material:b.kind})
+          this.knock=.42
+          this.headSpeed-=Math.min(4,.22*closing)
+          this.seatRate+=Math.min(2.4,.18*closing)*rn
+        }
+        // Transfer the impulse through the frame. Keep the heading continuous
+        // on contact, even when both runners strike the same post.
+        const twist=Math.sign(rn||1)*(.51+3.6*clamp(closing/12,0,1))
+        this.bodySpin=clamp(this.bodySpin+twist,-4.4,4.4)
         this.routeTime=0
       }
     }
@@ -344,14 +363,17 @@ export class Roam{
     }
     const under=ground(this.x,this.z)
     const board=boardAt(this.x,this.z)
+    const previous=this.ramp
     this.ramp=board?clamp((board.u+9)/9,0,1)*.98:0
     if(this.jump<.01&&!this.cooldown){
       if(auto&&this.completed&&this.distance<57){/* keep the retrieval zone clear */}
       else if(match.knot&&this.speed>5.5){
         this.knots++
         this.lift(true,'knot')
+        if(this.knots===3&&!this.stats.rosette){this.stats.rosette=true;this.emit('rosette')}
       }else if(vent&&this.speed>=5.5)this.lift(true,'vent')
       else if((!auto||this.distance>62)&&this.onBoard&&(!board||board.u>0)&&this.speed>6){
+        this.ramp=Math.max(this.ramp,previous)
         this.lift(this.speed>14,'jump')
       }else if(u.hop&&this.speed>4.5)this.lift(false,'jump')
     }
@@ -359,19 +381,22 @@ export class Roam{
     if(this.jump>.01){
       this.tripLength+=travel
       this.hang+=dt
-      this.vy-=(this.glider?(this.hang<1.23?10.7:3.25):11.25)*dt
-      if(this.glider&&this.hang<3.25&&!this.shortFlight)this.vy=Math.max(this.vy,-3.8)
-      if(this.shortFlight&&this.hang>1.15)this.vy-=8.7*dt
-      if(u.brake)this.vy-=15*dt
-      this.y+=this.vy*dt
+      this.y+=wingStep(this,dt,!!u.brake)
       this.jump=this.y-under
       this.flight=clamp(this.hang/this.flightLength,0,1)
       if(this.jump<=.01){
         this.bestGlide=Math.max(this.bestGlide,this.tripLength)
-        this.emit('land',{metres:this.tripLength,wing:this.glider})
-        this.jump=0;this.flight=0;this.y=under;this.glider=0;this.rest=.25
+        const rate=slope*this.speed+camber*this.side
+        const sink=Math.max(0,rate-this.vy)/Math.hypot(1,slope,camber)
+        const load=touchDown(this,sink,this.side)
+        this.speed*=1-clamp(.012*load+.079*(load-.68),0,.154)
+        this.emit('land',{metres:this.tripLength,wing:this.glider,sink,load,surface:this.terrain})
+        this.jump=0;this.vy=0;this.flight=0;this.y=under;this.glider=0;this.rest=.25
       }
     }else this.y=under
+    const rampAngle=board?.dir??this.yaw
+    const lip=board ? .106*Math.cos(this.yaw-rampAngle) : 0
+    suspend(this,dt,Math.atan(slope+lip),Math.atan(camber),this.loading,this.steerAxis)
     this.fold=lerp(this.fold,this.glider,1-Math.exp(-dt*8))
     for(const s of boots)if(!this.found.has(s.id)&&gap(this,s)<5.65&&this.jump<12){
       this.claim(s.id)

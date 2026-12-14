@@ -172,16 +172,74 @@ function scarf(torso){
   g.setAttribute('position',pts);g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const ribbon=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   ribbon.frustumCulled=false;ribbon.castShadow=true;torso.add(ribbon)
-  return (clock,wind,bend)=>{
+  // Twenty-two inextensible links. Integrate in the torso frame, with a
+  // pinned collar and a wake that follows the apparent wind. Interpolate
+  // half links for the woven stripes instead of stretching the texture.
+  const count=22,step=1.68/count
+  const line=Array.from({length:count+1},(_,j)=>new T.Vector3(-.237-.023*j,.643-.011*j,.29+.065*j))
+  const prev=line.map(q=>q.clone()),delta=new T.Vector3()
+  const bendVec=new T.Vector3(),tangent=new T.Vector3(),ax=new T.Vector3()
+  const aim=new T.Vector3(),base=new T.Vector3(),force=new T.Vector3(),unlean=new T.Quaternion()
+  let last=-1
+  const push=(clock,flow,bank,cross,air,dt)=>{
+    const w=clamp(flow,0,1.32)
+    const damp=Math.exp(-dt*(5.4+w*3.6)),step2=dt*dt
+    for(let j=1;j<=count;j++){
+      const q=line[j],p=prev[j],u=j/count
+      delta.subVectors(q,p).multiplyScalar(damp)
+      p.copy(q)
+      const phase=clock*(7.1+5.4*w)-u*9.4
+      const across=clamp(.11*cross-.71*bank,-1.24,1)
+      // The collar moves with the torso. The wind stays in the sled frame.
+      force.set(-5.1+across*(5.6+10.7*w)+Math.sin(.79*phase)*6.1*u,
+        -10.4+w*12.9+.68*air+Math.sin(phase)*(3.9+u*19.3*w),
+        4.6+w*29.3+Math.sin(phase*.67)*4.6)
+      delta.addScaledVector(force.applyQuaternion(unlean),step2)
+      q.add(delta)
+      const guard=Math.max(0,1-1.45*u)
+      q.z=Math.max(.295+Math.min(.25,j*.046),q.z)
+      q.x=Math.min(q.x,.46-.662*guard)
+      q.y=Math.max(q.y,.045-.39*u)
+    }
+    for(let k=0;k<5;k++){
+      for(let j=1;j<=count;j++){
+        const head=line[j-1],tail=line[j]
+        delta.subVectors(tail,head)
+        const length=delta.length()||1
+        delta.multiplyScalar((length-step)/length*(j===1?1:.5))
+        if(j!==1)head.add(delta)
+        tail.sub(delta)
+        if(j>1&&j<count){
+          bendVec.lerpVectors(head,line[j+1],.5)
+          tail.lerp(bendVec,.117)
+        }
+      }
+    }
+    for(let j=1;j<=count;j++){
+      delta.subVectors(line[j],line[j-1]).normalize().multiplyScalar(step)
+      line[j].copy(line[j-1]).add(delta)
+    }
+  }
+  return (clock,flow,bank,cross=0,air=0)=>{
+    unlean.copy(torso.quaternion).invert()
+    const elapsed=last<0||last>clock||clock-last>.32?.34:clock-last
+    const times=Math.min(42,Math.ceil(elapsed*120))
+    if(times>0){
+      const dt=elapsed/times
+      for(let k=0;k<times;k++)push(clock-elapsed+k*dt,flow,bank,cross,air,dt)
+    }
+    last=clock
     for(let i=0;i<=44;i++){
-      const u=i/44,osc=clock*10-8*u
-      const x=-.225-.53*u-.54*bend*u*u+Math.sin(osc*.74)*u*.16
-      const y=.651+u*(.49*wind+.075)-u*u*.36+(.04+.085*u)*Math.sin(osc)*u
-      const z=.30+u*(1.14+.43*wind)
-      const a=.7*Math.sin(u*9-clock*7)+.52
+      const u=i/44,seg=i>>1
+      const aa=line[seg],bb=line[Math.min(count,seg+1)]
+      base.lerpVectors(aa,bb,(i%2)*.5)
+      tangent.subVectors(bb,line[Math.max(0,seg-1)]).normalize()
+      const twist=.6+.56*Math.sin(7.4*u-clock*(3.6+2.9*flow))+.21*bank
+      aim.set(Math.cos(twist),Math.sin(twist),0)
+      ax.copy(aim).addScaledVector(tangent,-tangent.dot(aim)).normalize()
       for(let j=-1;j<=1;j++){
-        const f=j*(.095-u*.018)
-        pts.setXYZ(i*3+j+1,x+Math.cos(a)*f,y+Math.sin(a)*f+(j===0?.024:0),z)
+        const f=j*(.098-u*.014)
+        pts.setXYZ(i*3+j+1,base.x+ax.x*f,base.y+ax.y*f+(j===0?.018:0),base.z+ax.z*f)
       }
     }
     pts.needsUpdate=true;g.computeVertexNormals()
@@ -229,22 +287,36 @@ export class Courier{
     const energy=present?.14:Math.min(1,a.speed/21)
     const bank=present?Math.sin(t*1.7)*.034:a.lean
     const hop=Math.sin(Math.PI*a.flight)
-    const crunch=Math.sin(a.rest*Math.PI*4)
-    const bounce=.018*Math.sin(t*(present?2.2:14))*(reduced?.15:1)
-    this.pivot.rotation.z=-bank*(.17+.38*hop)
-    this.pivot.rotation.y=hop*a.spin*1.03
-    this.pivot.rotation.x=.148*hop-.081*Math.sin(a.flight*TAU)
-    this.body.rotation.z=-.31*bank
-    this.body.rotation.x=-.14-.18*energy-.22*a.tuck+.12*hop+.13*crunch
-    this.body.position.y=.565-.074*crunch-.045*a.tuck+bounce
-    this.head.rotation.x=.06+.16*energy+.11*a.tuck+Math.sin(t*2.31)*.037
-    this.head.rotation.y=present?.255+.12*Math.sin(t*.81):-bank*.37
-    this.head.rotation.z=bank*.11
+    const motion=reduced?.43:1
+    const load=present?0:(a.compression??0)*motion
+    const pitch=present?0:(a.headLag??0)*motion
+    const rock=present?0:(a.seatRoll??0)*motion
+    const brake=present?0:a.braking||0
+    const slip=present?0:a.drift||0
+    const landing=present?0:(a.contact??0)
+    const ready=present?0:a.jump>0?clamp((-a.vy-1.5)*.096,0,1)*clamp(1-a.jump/5,0,1):0
+    const glide=a.fold||0
+    const sway=.014*Math.sin(2.43*t)*(1-energy)*motion
+    const lean=bank*(.68+.32*energy)
+    // Keep the blades seated on the snow. The rider, head and satchel
+    // absorb the impact before the sled straightens up.
+    this.pivot.rotation.z=lerp(-lean*.044,-lean*.24,hop)+rock*.24
+    this.pivot.rotation.y=hop*a.spin*.61-slip*.07
+    this.pivot.rotation.x=(.104*hop-.046*Math.sin(a.flight*TAU))*(1-glide)-load*.131
+    this.body.rotation.z=-.41*lean+rock+.11*slip
+    this.body.rotation.x=-.119-.131*energy-.25*a.tuck+.116*hop+.137*brake-1.2*load-.13*ready+pitch
+    this.body.position.y=.565-.78*load-.067*a.tuck-.047*ready+sway
+    this.body.position.x=.096*lean-.043*slip
+    this.head.rotation.x=.057+.131*energy+.11*a.tuck+.78*pitch-.079*brake+Math.sin(t*2.31)*.026*motion
+    this.head.rotation.y=present?.255+.12*Math.sin(t*.81):-lean*.38-.162*(a.steering||0)+slip*.22
+    this.head.rotation.z=lean*.14-.87*rock
     for(let i=0;i<2;i++){
       const arm=this.arms[i],d=i*2-1
-      arm.rotation.x=-.21*energy+.2*bank*d-.33*hop
-      arm.rotation.z=d*(.13+.14*bank*d+.98*hop)
-      arm.rotation.y=-.17*d+.15*bank
+      const outside=Math.max(0,-lean*d)
+      const elbow=.17*outside+.25*brake+.43*glide+.17*ready
+      arm.rotation.x=-.181*energy+.196*lean*d-.35*hop+.173*brake+load
+      arm.rotation.z=d*(.11+.13*lean*d+.73*hop+elbow+.105*landing)
+      arm.rotation.y=-.17*d+.17*lean+.064*slip
     }
     if(a.wave){
       this.arms[1].rotation.x+=a.wave*1.67
@@ -254,6 +326,7 @@ export class Courier{
       this.head.rotation.x-=a.wave*(.084+a.wiggle*.035)
     }
     this.tail.material.opacity=.12+.74*a.boost
-    this.ribbon(t*(reduced?.36:1),energy,bank)
+    const air=present?.2:clamp((a.pressure||a.speed)/23,0,1.23)
+    this.ribbon(t*(reduced?.46:1),air,lean,(a.crosswind||0)-(a.side||0),(a.windUp||0)-(a.vy||0)*.46)
   }
 }

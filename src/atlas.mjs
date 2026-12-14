@@ -15,14 +15,14 @@ en:{
  confirm:'New round',keep:'Keep riding',cruiseTip:'Cruise holds the throttle. Brake to stop.',control:'Hold W or ↑ to ride. Turn with A and D. Press S or ↓ to brake. C holds the throttle. Q opens the map.',
  controlT:'Steer with the arrows. Hold the orange button to ride. Tap Cruise to keep moving. Brake to stop.',
  help:'Ride up to any envelope. Press E or tap it within 26 m. Deliver six letters, then take the last one to the station.',
- weave:'Follow a red trail to speed up. Cross your own line at an angle to unfold the paper wing. Brake in the air to land sooner.',
+ weave:'Follow a red trail to speed up. Cross your own line at an angle to unfold the paper wing. The striped windsocks point downwind. Brake in the air to land sooner.',
  weaveTitle:'Draw a loop to fly',steerHelp:'With steering assist on, hold the throttle to follow your chosen route. You still deliver each letter.',
- act:'Hold ↑ to ride',actTouch:'Hold the orange arrow',second:'E delivers mail  ·  Q opens the map',alt:'Tap an envelope to deliver',to:'To',from:'From',
- loop:'Paper wing',knot:'Loop closed',gliding:'In flight',slip:'Tailwind',bump:'Turn to get clear',edge:'Turn back into the valley',returned:'Back at the last stop',
+ act:'↑ Ride · ← → Turn · ↓ Brake',actTouch:'Hold the orange arrow',second:'E delivers mail  ·  Q opens the map',alt:'Tap an envelope to deliver',to:'To',from:'From',
+ loop:'Paper wing',knot:'Loop closed',gliding:'In flight',slip:'Trail boost',bump:'Turn to get clear',edge:'Turn back into the valley',returned:'Back at the last stop',
  bridge:'The train is coming',air:'Airmail',miss:'Move within 26 m',perfect:'Right on the mark',kick:'Lift off',trophy:'New best',saved:'Delivery saved',native:'Manual steering',land:'Glide',knots:'loops',
  subtitle:'Everyone made it home',note:'Nine lost letters are scattered under the aurora. Bring them together to unfold a pair of sunwings.',
  guides:'Directions',any:'Any stop is yours',more:'More letters will arrive as you ride.',pick:'Watch for the train',path:'Your route',helpMode:'How to ride',found:'Lost letter',assist:'Assist',
- crown:'Sunwings',gold:'Choose a golden letter',pickStar:'Collect',starHint:'Pick a star. Collect all nine to fly on demand.',launch:'Fly',ready:'Ride, then press E or tap Fly to take off.',treasure:'The nine lost letters',fragments:['You asked why I write when we live one hill apart.','At breakfast I look for the red thread outside. The first loop tells me you’re awake.','Tomorrow, look up. I folded all nine letters into wings so you can write back in the sky.'],
+ plan:'Airmail route',glideHint:'Cross three trails to earn the Pilot stamp. Pick any stop to leave the route.',lesson:'Try the Airmail route on the map',badge:'Pilot stamp',pilot:'Three loops',crown:'Sunwings',gold:'Choose a golden letter',pickStar:'Collect',starHint:'Pick a star. Collect all nine to fly on demand.',launch:'Fly',ready:'Ride, then press E or tap Fly to take off.',treasure:'The nine lost letters',fragments:['You asked why I write when we live one hill apart.','At breakfast I look for the red thread outside. The first loop tells me you’re awake.','Tomorrow, look up. I folded all nine letters into wings so you can write back in the sky.'],
  wing:'Cross a red trail at an angle. Your sled will fly.',active:'Cruising',
  },
 es:{
@@ -35,14 +35,14 @@ es:{
  confirm:'Nuevo reparto',keep:'Seguir jugando',cruiseTip:'El crucero mantiene la marcha. Frena para detenerte.',control:'Mantén W o ↑ para avanzar. Gira con A y D. Frena con S o ↓. C mantiene la marcha. Q abre el mapa.',
  controlT:'Gira con las flechas. Mantén pulsado el botón naranja para avanzar. Toca Crucero para mantener la marcha. Frena para detenerte.',
  help:'Elige cualquier sobre. Pulsa E o tócalo a menos de 26 m. Tras seis cartas, lleva la última a la estación.',
- weave:'Sigue el hilo rojo para acelerar. Crúzalo en ángulo para desplegar las alas de papel. Si frenas en el aire, aterrizas antes.',
+ weave:'Sigue el hilo rojo para acelerar. Crúzalo en ángulo para desplegar las alas de papel. Las mangas de rayas indican hacia dónde sopla el viento. Frena en el aire para aterrizar antes.',
  weaveTitle:'Traza un lazo para volar',steerHelp:'Con giro asistido, acelera para seguir la ruta elegida. Tú decides cuándo entregar la carta.',
- act:'Mantén ↑ para avanzar',actTouch:'Mantén la flecha naranja',second:'E entrega  ·  Q abre el mapa',alt:'Toca el sobre para entregar',to:'Para',from:'De',
- loop:'Alas de papel',knot:'Lazo cerrado',gliding:'En vuelo',slip:'Viento a favor',bump:'Gira para salir',edge:'Vuelve al valle',returned:'Última parada',
+ act:'↑ Avanza · ← → Gira · ↓ Frena',actTouch:'Mantén la flecha naranja',second:'E entrega  ·  Q abre el mapa',alt:'Toca el sobre para entregar',to:'Para',from:'De',
+ loop:'Alas de papel',knot:'Lazo cerrado',gliding:'En vuelo',slip:'Impulso del hilo',bump:'Gira para salir',edge:'Vuelve al valle',returned:'Última parada',
  bridge:'Ya llega el tren',air:'Correo aéreo',miss:'Acércate a menos de 26 m',perfect:'Al centro',kick:'¡Despegue!',trophy:'Nuevo récord',saved:'Reparto guardado',native:'Giro manual',land:'Planeo',knots:'lazos',
  subtitle:'Todos vuelven a casa',note:'La aurora ilumina nueve cartas perdidas. Reúnelas para desplegar las alas de sol.',
  guides:'Orientación',any:'Elige una parada',more:'Al avanzar recibirás cartas.',pick:'Mira el tren',path:'Tu ruta',helpMode:'Cómo jugar',found:'Carta perdida',assist:'Ayuda',
- crown:'Alas de sol',gold:'Elige una carta de oro',pickStar:'Recoger',starHint:'Elige una estrella. Reúne las nueve para volar a voluntad.',launch:'Volar',ready:'Acelera y pulsa E o toca Volar para despegar.',treasure:'Las nueve cartas perdidas',fragments:['Me preguntas por qué te escribo si solo nos separa una colina.','Al desayunar busco el hilo rojo en la nieve. El primer lazo me dice que ya despertaste.','Mañana mira al cielo. Con las nueve cartas te plegué unas alas para que me escribas desde arriba.'],
+ plan:'Ruta aérea',glideHint:'Cruza tres rastros para ganar el sello de piloto. Elige una parada para salir de la ruta.',lesson:'Prueba la ruta aérea en el mapa',badge:'Sello de piloto',pilot:'Tres lazos',crown:'Alas de sol',gold:'Elige una carta de oro',pickStar:'Recoger',starHint:'Elige una estrella. Reúne las nueve para volar a voluntad.',launch:'Volar',ready:'Acelera y pulsa E o toca Volar para despegar.',treasure:'Las nueve cartas perdidas',fragments:['Me preguntas por qué te escribo si solo nos separa una colina.','Al desayunar busco el hilo rojo en la nieve. El primer lazo me dice que ya despertaste.','Mañana mira al cielo. Con las nueve cartas te plegué unas alas para que me escribas desde arriba.'],
  wing:'Cruza tu hilo rojo en ángulo para volar.',active:'En marcha'
  }}
 export const prose=p=>words[p.lang]
@@ -89,6 +89,7 @@ const arrow='<path d="M0 -24 L16 13 L0 6 L-16 13 Z" fill="#103e51" stroke="#fff"
 function you(a){return `translate(${a.x.toFixed(2)},${a.z.toFixed(2)}) rotate(${(a.yaw*180/Math.PI).toFixed(1)})`}
 function mapSheet(c,p,a,wide=true){
   const v=prose(p)
+  const plan=a.airmail&&a.next<6?`<polyline points="${polyline([a,...a.flightPath])}" fill="none" stroke="#157f8a" stroke-opacity=".88" stroke-width="6" stroke-dasharray="12 9" stroke-linecap="round"/>`:''
   const goldPins=wide&&a.completed&&!a.gilded?boots.filter(s=>!a.found.has(s.id)).map(s=>
     `<button class="mapSpot nugget ${a.star===s.id?'selected':''}" type="button" aria-label="${v.found} ${s.id+1} · ${v.pin}" style="left:${50+s.x/7.36}%;top:${50+s.z/7.36}%" data-act="seek${s.id}">${I('star')}</button>`).join(''):''
   const show=stops.map(h=>{
@@ -100,7 +101,7 @@ function mapSheet(c,p,a,wide=true){
     return `<button class="mapSpot ${mode}" type="button" aria-label="${label} · ${done?v.done:ready?v.pin:v.station}" style="left:${50+h.x/7.36}%;top:${50+h.z/7.36}%" data-act="pick${h.id}" ${ready?'':'disabled'}>
     ${I(icon)}<span>${label}</span></button>`
   }).join('')
-  return `<div class="${wide?'atlasChart':'miniChart'}"><svg viewBox="-368 -368 736 736" aria-hidden="true">${region()}${unclaimed(a)}${plotted(a)}
+  return `<div class="${wide?'atlasChart':'miniChart'}"><svg viewBox="-368 -368 736 736" aria-hidden="true">${region()}${unclaimed(a)}${plan}${plotted(a)}
       <polyline id="${wide?'routeFull':'routeThin'}" points="${polyline(a.ink)}" fill="none" stroke="#cd2f26" stroke-dasharray="14 4" stroke-width="8"/>
       ${wide&&!goldPins?'':show}<g id="${wide?'fullPlayer':'dotplayer'}" transform="${you(a)}"><g transform="scale(${wide?1.16:2.19})">${arrow}</g></g>
     </svg>${wide?(goldPins||show)+`<svg aria-hidden="true" class="overprint" viewBox="-368 -368 736 736"><g transform="${you(a)}"><g transform="scale(1.11)">${arrow}</g></g></svg>`:''}</div>`
@@ -135,9 +136,9 @@ export function foldback(html,p){
 export function sheets(action,c,p,a){
   const v=prose(p)
   const row=(key,k,s)=>btn(key,s,I(k)+s,'rowbtn')
-  if(action==='atlas')return [v.map,`<div class="mapNote">${a.completed?a.gilded?v.ready:v.starHint:v.mapHint}</div>${mapSheet(c,p,a)}
+  if(action==='atlas')return [v.map,`<div class="mapNote">${a.completed?a.gilded?v.ready:v.starHint:a.airmail&&a.next<6?v.glideHint:a.next===6?v.station:a.gilded?v.any:v.mapHint}</div>${mapSheet(c,p,a)}
     <div class="summaryBar"><b>${I('letter')} ${a.next}/7 ${v.sent}</b><b>${I('star')} ${a.found.size}/9 ${v.finds}</b></div>
-    ${toggle(c.assist,p.guide,'guide')}${go('resume',c.resume,'play')}`]
+    <div class="itineraryOpts">${toggle(c.assist,p.guide,'guide')}${a.next<6?toggle(v.plan,a.airmail,'airmail'):''}</div>${go('resume',c.resume,'play')}`]
   if(action==='album'){
     const written=a.legs.map(({id,time})=>{
       const h=stops[id]
@@ -147,7 +148,8 @@ export function sheets(action,c,p,a){
     const parts=Math.floor(a.found.size/3)
     const extra=a.found.size?`<article class="penpal goldNote"><small>${v.treasure} · ${a.found.size}/9</small><b>Noor</b>
       ${v.fragments.map((t,i)=>i<parts?`<p>${t}</p>`:`<p class="dim">${I('star')} ${3+3*i}/9</p>`).join('')}</article>`:''
-    return [v.book,extra+(written||(!extra?`<p>${v.more}</p>`:''))]
+    const medal=a.stats.rosette?`<article class="penpal airMedal">${I('star')}<b>${v.badge}</b> · ${v.pilot}</article>`:''
+    return [v.book,medal+extra+(written||(!extra?`<p>${v.more}</p>`:''))]
   }
   if(action==='pause')return [c.paused,`<div class="dialogroute">${v.name} · ${a.next}/7 · ${timecode(a.clock)}</div>
     ${go('resume',c.resume,'play')}${row('atlas','pass',v.map)}${row('album','letter',v.book)}
@@ -198,9 +200,9 @@ export function refresh(m,c,p,a,pad=false){
   m.posted.textContent=a.next;m.found.textContent=a.found.size
   m.velocity.textContent=Math.round(a.speed*3.6)
   m.rush.style.opacity=p.reduce?0:a.boost*.63
-  m.surface.textContent=a.glider?v.gliding:a.slip?v.slip:a.terrain==='ice'?c.freeze:a.terrain==='powder'?c.powder:c.pack
+  m.surface.textContent=a.glider?v.gliding:a.slip&&a.speed>1.5?v.slip:a.terrain==='ice'?c.freeze:a.terrain==='powder'?c.powder:c.pack
   m.postNow.hidden=!on
-  m.routeMode.textContent=a.completed?v.free:a.guide?c.assist:v.name
+  m.routeMode.textContent=a.completed?v.free:a.airmail?v.plan+' · '+Math.min(3,a.knots)+'/3':a.guide?c.assist:v.name
   const label=a.takeoff?v.launch:a.completed?v.pickStar:v.now
   if(m.postNow.getAttribute('aria-label')!==label)m.postNow.setAttribute('aria-label',label)
   if(on){

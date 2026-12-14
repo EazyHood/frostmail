@@ -1,3 +1,4 @@
+import {atmosphere,resetRig,suspend,touchDown} from './runners.mjs'
 import {clamp,lerp,ramp,curve,makeRoute,SURFACES,badge} from './route.mjs'
 
 export const REACH=68
@@ -27,6 +28,7 @@ export class Ride {
   }
   emit(kind,fields={}){this.events.push({kind,...fields})}
   place(s,x=0){
+    resetRig(this)
     Object.assign(this,{s,x,speed:s?11.5:0,dx:0,jump:0,vy:0,hang:0,flair:0,lean:0,
       flight:0,spin:0,tuck:0,skid:0,rest:0,grace:s?1.95:0,boost:0,wind:0,steer:0,terrain:this.route.surface(s,x)})
   }
@@ -116,6 +118,8 @@ export class Ride {
     const mat=SURFACES[surface]
     const air=this.jump>0
     const brake=!!input.brake&&!air
+    atmosphere(this,this.seconds,this.x+this.route.center(this.s),-this.s,0)
+    this.braking=lerp(this.braking,brake?1:0,1-Math.exp(-dt*12))
     let target=clamp(input.steer||0,-1,1)
     const gate=this.gate
     const near=gate&&gate.s-this.s<92
@@ -140,7 +144,8 @@ export class Ride {
     const radius=Math.abs(this.x)
     const boundary=radius>r.width+.12?-Math.sign(this.x)*(radius-r.width)*23:0
     const curveForce=-speed*speed*(r.center(before-1)+r.center(before+1)-2*r.center(before))
-    this.dx+=dt*(air?(aimSpeed-this.dx)*.65:toward-r.bank(before)*7+curveForce*.66+boundary)
+    const pastSlide=this.dx
+    this.dx+=dt*(air?(aimSpeed-this.dx)*.65+.21*this.crosswind:toward-r.bank(before)*7+curveForce*.66+boundary+.027*this.crosswind)
     this.dx=clamp(this.dx,-14,14)
     this.x+=this.dx*dt
     if(Math.abs(this.x)>r.width+1.06){
@@ -150,9 +155,12 @@ export class Ride {
     const downhill=(Math.sin(angle)-mat.mu*Math.cos(angle))*9.81
     const pace=7.9+.85*r.pace
     const drag=.0255*speed*speed*(1-.15*this.tuck)+Math.abs(this.dx)*.135*m
-    const net=air?.22:pace+downhill-drag-(brake?mat.brake:0)+this.boost*7.4
+    const net=(air?.22:pace+downhill-drag-(brake?mat.brake:0)+this.boost*7.4)+.046*this.tailwind
     this.speed=clamp(speed+dt*net,7.25,32.4)
     this.s=Math.min(r.length,this.s+(this.speed+speed0)*.5*dt)
+    this.drift=Math.atan2(this.dx-this.steer*8,Math.max(this.speed,7))
+    this.steering=this.steer
+    suspend(this,dt,-angle,r.bank(before),net,(this.dx-pastSlide)/dt)
     const desired=clamp(.61*this.steer+.59*this.dx/12,-1,1)
     this.lean=lerp(this.lean,desired,1-Math.exp(-dt*8))
     this.skid=lerp(this.skid,air?0:clamp(Math.abs(this.steer-this.dx*.09)*mat.grip+.85*(+brake)+(surface==='powder'?.55:.14),0,1.2),1-Math.exp(-dt*8))
@@ -163,9 +171,10 @@ export class Ride {
       this.spin=lerp(this.spin,this.steer,1-Math.exp(-dt*4.25))
       this.flair=Math.max(this.flair,Math.abs(this.spin))
       if(this.jump<=0){
+        const load=touchDown(this,-this.vy,this.dx)
         this.jump=0;this.vy=0;this.landings++
         this.charge=Math.min(1,this.charge+.13+.07*this.flair)
-        this.rest=.25;this.emit('land',{hang:this.hang,flair:this.flair})
+        this.rest=.25;this.emit('land',{hang:this.hang,flair:this.flair,surface,load})
         this.flight=0;this.hang=0;this.spin=0;this.flair=0
       }
     }else{

@@ -51,11 +51,14 @@ export class Score{
     this.noise=c.createBuffer(1,c.sampleRate*3,c.sampleRate)
     const noise=this.noise.getChannelData(0)
     for(let i=0;i<noise.length;i++)noise[i]=this.random()*2-1
-    this.tracks=[['lowpass',570,.65],['bandpass',2600,1.6],['bandpass',430,.8]].map(([type,hz,Q])=>{
+    this.tracks=[['lowpass',570,.65],['bandpass',2600,1.6],['bandpass',430,.8],['bandpass',620,3.5],['highpass',2100,.6],['bandpass',244,5.2]].map(([type,hz,Q])=>{
       const sound=c.createBufferSource(),filter=c.createBiquadFilter(),amp=node(this.effects,0)
       sound.buffer=this.noise;sound.loop=true;filter.type=type;filter.frequency.value=hz;filter.Q.value=Q
-      sound.connect(filter);filter.connect(amp);sound.start(0,this.random()*2)
-      return {filter,sound,amp}
+      const pan=c.createStereoPanner?.()
+      sound.connect(filter)
+      if(pan){filter.connect(pan);pan.connect(amp)}else filter.connect(amp)
+      sound.start(0,this.random()*2)
+      return {filter,sound,amp,pan}
     })
     this.live=true;this.change(this.scene,this.level);this.adjust()
   }
@@ -151,14 +154,28 @@ export class Score{
         this.tone(52,t+.46,.22,.19,this.felt,0,0,.006,36)
         this.breath(t+.478,.13,.244,1350,251)
         break
-      case 'impact':
-        this.tone(48,t,.42,.31,'sine',0,0,.003,24);this.breath(t,.75,.61,1300,144,'lowpass')
-        this.breath(t+.051,.39,.25,5800,840)
-        this.tone(57,t+.18,.32,.075,this.felt,0,0,.008,45);break
+      case 'impact':{
+        const strength=clamp(a.force??1,.18,1)
+        this.tone(48,t,.42,.29*strength,'sine',0,0,.003,24)
+        this.breath(t,.75,.57*strength,1300,144,'lowpass')
+        this.breath(t+.051,.39,.25*strength,5800,840)
+        this.tone(a.material==='rock'?62:54,t+.096,.32,.076*strength,this.felt,0,0,.008,45)
+        break
+      }
       case 'reset':f(0,69,.085);f(.09,74,.081);break
-      case 'land':
-        this.breath(t,.39,.265,2480,380);this.tone(43,t,.24,.29,'sine',0,0,.011,28)
-        f(.08,a.flair>.44?86:81,.073);break
+      case 'land':{
+        const pressure=clamp(a.load??.76,.08,1.22)
+        const ice=a.surface==='ice',soft=a.surface==='powder'
+        this.tone(soft?40:46,t,.16+pressure*.12,.22*pressure,'sine',0,0,.008,29)
+        this.breath(t,soft?.58:.29,.15+.145*pressure,ice?4340:soft?1290:2480,ice?1030:234)
+        for(let n=0;n<2;n++){
+          const at=t+.014+n*.029
+          this.tone(ice?74+n*5:60+n*2,at,.108,.046*pressure,this.felt,n?.35:-.35,0,.002,ice?68:47)
+          this.breath(at,.063,.126*pressure,3560+n*884,1510)
+        }
+        if(a.flair>.44)f(.138,86,.053)
+        break
+      }
       case 'graze':this.breath(t,.21,.109,3500,640);break
       case 'lift':this.breath(t,.63,.28,430,3300,'bandpass',0,.103);break
       case 'boost':this.breath(t,.58,.21,305,1990,'bandpass',0,.095);this.tone(43,t,.53,.106,this.felt,0,0,.037,57);break
@@ -218,13 +235,31 @@ export class Score{
     const wet=play&&a?.phase==='go'&&!a.waiting,speed=wet?a.speed/29:0
     const edge=wet&&!a.jump?speed*(.29+a.skid*.91):0
     const ice=a?.terrain==='ice'
-    const gains=[wet?.043+speed*.175:.049,edge*(ice?.112:.066),edge*(ice?.043:.201)]
-    const freqs=[295+1075*speed,ice?4370:2290,490+320*speed]
-    for(let i=0;i<3;i++){
-      const {amp,sound,filter}=this.tracks[i]
-      amp.gain.setTargetAtTime(gains[i],t,.078)
-      filter.frequency.setTargetAtTime(freqs[i],t,.067)
-      sound.playbackRate.setTargetAtTime(.51+speed*.9+i*.095,t,.077)
+    const cross=clamp(((a?.crosswind||0)-(a?.side||0))/10,-1,1)
+    const gust=clamp(a?.gust||0,0,1)
+    const relative=wet?clamp((a.pressure||a.speed)/30,0,1.46):0
+    const load=clamp(a?.support??1,.22,1.3)
+    const billow=wet?(a.fold||0):0
+    const edgeNoise=edge*(.76+.24*load)
+    const powder=a?.terrain==='powder'
+    const gains=[
+      wet?.034+relative*.146:.036,
+      edgeNoise*(ice?.112:.056),
+      edgeNoise*(ice?.038:powder?.214:.136),
+      relative*(.023+gust*.059+.071*billow)*(.94+.06*Math.cos(t*4.6)),
+      relative*billow*.016,
+      edgeNoise*(ice?.056:.038)*(.86+.14*Math.cos(t*29.3))
+    ]
+    const freqs=[294+905*relative,ice?4250:powder?1810:2480,
+      376+334*speed,487+relative*547+134*gust,2910+711*Math.sin(t*2.3),
+      (ice?565:182)+101*speed+11*Math.cos(t*6)]
+    const pan=[-.17*cross,.37*(a?.lean||0),-.33*(a?.lean||0),-.81*cross,.62*cross,.21*(a?.lean||0)]
+    for(let i=0;i<this.tracks.length;i++){
+      const lane=this.tracks[i]
+      lane.amp.gain.setTargetAtTime(gains[i],t,i===1?.036:.078)
+      lane.filter.frequency.setTargetAtTime(freqs[i],t,.069)
+      lane.sound.playbackRate.setTargetAtTime(.57+speed*.83+i*.054,t,.079)
+      lane.pan?.pan.setTargetAtTime(pan[i],t,.129)
     }
     const boosting=wet&&a.boost>.38
     if(boosting&&!this.was)this.hit('boost')

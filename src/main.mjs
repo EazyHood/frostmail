@@ -192,6 +192,8 @@ function updateRoam(dt){
         if(e.place===4)audio.hit('villageBell')
         if(audio.level!==musicLevel())audio.change('ride',musicLevel())
         valSave();roamAnnouncement=a.at+4.1
+      }else if(e.kind==='rosette'){
+        notice(v.badge,v.pilot,3.4);audio.hit('stamp',{chain:7});audio.hit('villageBell');valSave();roamAnnouncement=a.at+3.6
       }else if(e.kind==='finish'){
         audio.hit('finish');audio.hit('whistle');audio.change('home',2)
         valSave()
@@ -203,13 +205,13 @@ function updateRoam(dt){
         }
         valSave()
       }else if(['jump','vent','knot','soar'].includes(e.kind)){
-        if(e.kind==='knot'||roamAnnouncement<a.at)notice(e.kind==='knot'?v.knot:a.glider?v.loop:v.kick,e.kind==='knot'?v.gliding:'',1.65)
+        if(e.kind==='knot'||roamAnnouncement<a.at)notice(e.kind==='knot'?v.knot:a.glider?(a.gilded?v.crown:v.loop):v.kick,e.kind==='knot'?v.gliding:'',1.65)
         audio.hit('lift');if(a.glider)audio.hit('unfold')
       }else if(e.kind==='land'){
-        audio.hit('land',{flair:a.fold})
+        audio.hit('land',{...e,flair:a.fold})
         if(e.wing&&roamAnnouncement<a.at&&e.metres>26&&a.offering===null)notice(Math.round(e.metres)+' m',v.land,1.38)
       }else if(e.kind==='impact'){
-        audio.hit('impact')
+        audio.hit('impact',e)
         if(roamAnnouncement<a.at&&a.speed<4&&!a.guide)notice(v.bump,'',1.22)
       }else if(e.kind==='edge'){notice(v.edge);audio.hit('reset')}
       else if(e.kind==='return'){notice(v.returned);audio.hit('reset');valSave()}
@@ -218,6 +220,10 @@ function updateRoam(dt){
   }
   if(a.at-rideSave>=1.35){rideSave=a.at;valSave()}
   const near=a.offering!==null
+  if(!near&&a.next===1&&!a.coached&&!a.airmail&&!a.stats.rosette&&a.at>roamAnnouncement+.56&&a.distance>86&&a.moving){
+    a.coached=true;notice(v.weaveTitle,v.lesson,3.2)
+    roamAnnouncement=a.at+3.4
+  }
   if(near&&!arrived){audio.hit('available');speak(v.now+' · '+use(stops[a.offering].name))}
   arrived=near
   if(a.phase==='festival'&&a.ending>=(pref.reduce?3.1:7.55)){stage='evening';dispatch.phase='rest';clearInput();valSave();mount()}
@@ -241,6 +247,12 @@ function act(name){
     if(name==='cruise'){dispatch.power=!dispatch.power;return}
     if(name==='resetHere'){dispatch.reset();closeAll();audio.change('continue',musicLevel());return}
     if(['guidebook','atlas','album','restartRound'].includes(name)){push(name);return}
+    if(name==='airmail'&&dispatch.next<6){
+      dispatch.suggest(!dispatch.airmail)
+      valSave();form('atlas')
+      dialog.querySelector('[data-act="airmail"]')?.focus({preventScroll:true})
+      return
+    }
     if(name.startsWith('seek')&&dispatch.completed){
       const id=Number(name.slice(4))
       if(dispatch.seek(id)){
@@ -252,7 +264,7 @@ function act(name){
     if(name.startsWith('pick')){
       const id=Number(name.slice(4))
       if(dispatch.available(id)){
-        dispatch.select(id);closeAll();valSave();audio.change('continue',musicLevel())
+        dispatch.airmail=false;dispatch.revision++;dispatch.select(id);closeAll();valSave();audio.change('continue',musicLevel())
         atlas.bulletin(meter,use(stops[id].name),atlas.prose(pref).close,dispatch,1.6)
         speak(use(stops[id].name))
       }

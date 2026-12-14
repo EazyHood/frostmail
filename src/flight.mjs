@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Draft} from './spindrift.mjs'
 import {C,v,TAU,group,box,mesh,bake,rod,patch,oval,pipe,light,palette as p} from './craft.mjs'
 import {ground,stops,station,gap} from './valley.mjs'
 import {envelope} from './courier.mjs'
@@ -88,6 +89,7 @@ export function threads(world,rider){
   const current=pathInk(world,676,true)
   let prev=-1,num=-1,lastRider
   const sails=[false,true].map(gold=>[fan(rider.pivot,-1,gold),fan(rider.pivot,1,gold)])
+  const tips=[v(0,0,0),v(0,0,0)]
   const planes=old.map(()=>{
     const root=group(world)
     const sides=[fan(root,-1),fan(root,1)]
@@ -127,9 +129,18 @@ export function threads(world,rider){
       const sign=i*2-1
       g.position.set(sign*.21,.77,.09)
       g.visible=a.fold>.036
-      g.rotation.z=sign*(.069+.048*Math.sin(4*t)-(1-a.fold)*1.31)
-      g.rotation.x=-.05+.05*Math.sin(2*t)
-      g.scale.setScalar(a.fold)
+      const load=clamp((a.pressure-8)/18,0,1)
+      const sway=reduce?0:load*.033*Math.sin(8.4*t+sign*1.27)+.0043*sign*a.crosswind
+      const hinge=ramp(a.fold,.02,.94)
+      const flex=.079+sway+.074*load-.049*a.braking
+      g.rotation.z=sign*(flex-(1-hinge)*1.19)+a.wingBank*.26
+      g.rotation.x=-.061+.055*a.braking-.047*a.trim+sway
+      g.rotation.y=-sign*(1-hinge)*1.18-.005*a.crosswind
+      g.scale.set(hinge,.38+.62*hinge,.34+.66*hinge)
+      if(a.fold>.22){
+        g.localToWorld(tips[i].set(3.27*sign,.68,1.25))
+        a.tips=tips
+      }
     }
   }
 }
@@ -146,6 +157,7 @@ function confetti(colors,paint,src,age,scale){
 export class ValleyFX{
   constructor(world){
     this.paint=cloud(world)
+    this.draft=new Draft(world);this.spraySerial=0;this.bloom=[]
     const rng=random(18723)
     this.flakes=Array.from({length:343},()=>[rng()*61,rng()*42,rng()*61,rng(),rng()*TAU])
     this.bursts=[];this.spray=[]
@@ -156,52 +168,82 @@ export class ValleyFX{
     this.jolt=0
   }
   cue(e,a,t,reduce){
-    if(e.kind==='return'){this.pending=null;this.bursts=[];this.tail=[];this.spray=[];this.wing=[]}
+    if(e.kind==='return'){this.draft.clear();this.bloom=[];this.pending=null;this.bursts=[];this.tail=[];this.spray=[];this.wing=[]}
     if(e.kind==='deliver'){
       this.pending={x:a.x,y:a.y+1,z:a.z,target:stops[e.place],at:t}
     }
-    if(e.kind==='find'||e.kind==='knot'||e.kind==='vent'||e.kind==='land'){
+    if(e.kind==='find'||e.kind==='knot'||e.kind==='vent'||e.kind==='soar'){
       if(!reduce)this.bursts.push({x:a.x,z:a.z,y:a.y+.46,start:t,size:e.kind==='find'?5.44:3.11})
     }
-    if(e.kind==='impact')this.jolt=reduce?0:.071
+    if(e.kind==='impact')this.jolt=reduce?0:.019+.043*(e.force??1)
+    if(!reduce&&['land','impact','jump','soar'].includes(e.kind)){
+      const force=clamp(e.load??e.force??.38,.18,1.35)
+      const bias=e.kind==='impact'?-.48:.12
+      const ice=a.terrain==='ice'
+      const total=18+Math.floor(force*49)
+      for(let j=0;j<total;j++){
+        const phase=(j+1)*2.39996,d=1.5+force*(3.71+Math.sin(j*4.74)*2.23)
+        const lateral=Math.cos(phase)*d,ahead=Math.sin(phase)*d*.65+bias*a.speed
+        const s=Math.sin(a.yaw),c=Math.cos(a.yaw)
+        this.bloom.push({x:a.x+c*lateral*.065,z:a.z+s*lateral*.065,
+          y:ground(a.x,a.z)+.13,dx:lateral*c+ahead*s,dz:lateral*s-ahead*c,
+          vy:Math.max(.62,force*(2.83+2.28*Math.sin(phase*.62))),t,
+          size:ice?.09+j%4*.046:.16+j%5*.091,ice,cut:j%5===0})
+      }
+    }
   }
   draw(a,t,dt,reduce,pixelHeight){
     const paint=this.paint
     this.jolt*=Math.exp(-9*dt)
+    this.draft.draw(a,t,dt,reduce,paint)
     if(!reduce){
       for(let [x,y,z,r,b] of this.flakes){
-        let X=x+t*(.9+r),Z=z+.45*Math.cos(b+.53*t),span=61
+        let X=x+this.draft.airX*(.58+.38*r)+.81*Math.cos(b+.83*t)
+        let Z=z+this.draft.airZ*(.61+.31*r)+.68*Math.cos(b+.53*t),span=61
         X+=span*Math.round((a.x-X)/span);Z+=span*Math.round((a.z-Z)/span)
-        let Y=y-t*(.86+r)
+        let Y=y-t*(.86+r)+.46*Math.sin(.97*t+b)
         Y+=42*Math.round((a.y+7-Y)/42)
-        paint.put(X,Y,Z,.056+.145*r,white,.83,0)
+        paint.put(X,Y,Z,.049+.144*r,white,.62+.16*r,0)
       }
-      if(a.speed>1.85&&dt>0){
+      const snow=a.terrain!=='ice'
+      if(!a.jump&&a.speed>1.85&&dt>0){
         const sin=Math.sin(a.yaw),cos=Math.cos(a.yaw)
-        for(let k of [-1,1]){
-          const d=a.fold>.25?3.33*a.fold:.37
-          const x=a.x+k*cos*d-sin,z=a.z+k*sin*d+cos
-          if(!a.jump){
-            for(let j=0;j<3;j++){
-              this.spray.push({x,y:a.y+.14,z,t,dx:k*cos*(1.43+a.skid)*(.72+j*.63),dz:k*sin*1.89,j})
-            }
+        const speed=clamp(a.speed/26,0,1)
+        const volume=speed*(a.terrain==='powder'?1.08:snow?.72:.46)+a.skid*.56
+        this.draft.accumulated+=Math.min(dt,.06)*(31+volume*74)
+        while(this.draft.accumulated>=1){
+          this.draft.accumulated--
+          const j=this.spraySerial++
+          const h=Math.sin(j*7.42),l=Math.cos(j*4.71)
+          for(let k of [-1,1]){
+            const heavy=.47+.31*clamp(a.side*k*.34,-1,1)
+            const out=k*(1.23+.85*h+(.4+heavy)*a.skid*2.86)
+            const offset=.65+.33*l+this.draft.accumulated*.066
+            const y=a.y+a.ramp+.085
+            const x=a.x+k*cos*.35-sin*offset,z=a.z+k*sin*.35+cos*offset
+            this.spray.push({x,y,z,t,dx:cos*out-.28*sin*a.speed+.35*a.breeze.x,
+              dz:sin*out+.28*cos*a.speed+.35*a.breeze.z,j,snow,heavy,volume,
+              vy:(1.52+heavy*h*1.1+a.skid*1.84)*volume})
           }
-          if(a.gilded&&a.fold>.25)for(let j=0;j<12;j++){
-            const u=(j+.5)/12,h=t*3.66+j*.71
-            paint.put(x-7.6*u*sin+.21*Math.cos(h),a.y+1.64+Math.sin(h)*.32,z+7.6*u*cos,.29+.28*(1-u),j%3?glow:mint,1-u,1)
-          }
-          if(a.fold>.25||a.boost>.3)this.tail.push({x,z,y:a.y+a.fold*1.18+.32,k,t})
         }
       }
-      this.spray=this.spray.filter(f=>t-f.t<.54)
-      this.tail=this.tail.filter(f=>t-f.t<.57)
+      this.spray=this.spray.filter(f=>t-f.t<.71)
       for(let f of this.spray){
-        const u=t-f.t
-        paint.put(f.x+f.dx*u,f.y+u*(2.28+.84*f.j)-5.2*u*u,f.z+f.dz*u,.17+u*1.94,haze,(1-u*1.82)*.74,3)
+        const u=t-f.t,d=u/.71
+        const y=f.y+u*f.vy-4.905*u*u
+        if(y<f.y-.43)continue
+        const x=f.x+f.dx*u,z=f.z+f.dz*u
+        const size=f.snow?.19+u*f.volume*1.61:.067+.067*f.heavy
+        paint.put(x,y,z,size,f.snow?haze:mint,(1-d)*(.29+.52*f.heavy),f.snow?3:1)
+        if(f.j%2===0)paint.put(x,y+.16*u,z,.064+.081*(1-d),white,(1-d)*.97,0)
       }
-      for(const f of this.tail){
-        const d=(t-f.t)/.57
-        paint.put(f.x,f.y+.28*Math.sin(d*8),f.z,.46*(1-d),d<.5?ivory:glow,1-d,1)
+      this.bloom=this.bloom.filter(f=>t-f.t<.94)
+      for(const f of this.bloom){
+        const u=t-f.t,fade=1-u/.94
+        const y=f.y+f.vy*u-4.905*u*u
+        if(y<f.y-.19)continue
+        paint.put(f.x+u*f.dx,y,f.z+u*f.dz,f.size*(.57+1.2*u),f.ice?mint:f.cut?white:haze,
+          fade*(f.cut?.95:.74),f.ice?1:f.cut?0:3)
       }
       this.bursts=this.bursts.filter(q=>t-q.start<1.44)
       for(const b of this.bursts)confetti([glow,mint,warm,ivory],paint,b,t-b.start,b.size)

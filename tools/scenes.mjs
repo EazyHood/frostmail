@@ -55,6 +55,49 @@ async function run(){
     const start=performance.now()
     const lens=new Outlook(view,a)
     const d=Number(q.get('valley'))
+    if(q.has('frames')){
+      const frames=clampFrames(q.get('frames'))
+      if(q.has('lite'))view.renderer.shadowMap.enabled=false
+      if(q.has('across'))a.suggest(true)
+      for(let i=0;i<Math.min(d*120,18000);i++){
+        a.step(1/120,{tuck:true,post:a.distance<14})
+        a.events.length=0
+      }
+      const opt=q.has('reduced')
+      const hud=el('ui')
+      el('boot').remove()
+      const stats=document.createElement('div')
+      stats.style.cssText='position:absolute;bottom:5%;left:3%;background:#122e42;color:#fff;padding:.55em;font:700 14px Post;white-space:pre-line'
+      hud.appendChild(stats)
+      const step=1/120
+      const periods=[]
+      let warmup=0,previous=0,index=0
+      const loop=t=>{
+        if(!previous)previous=t-16.67
+        const delta=t-previous
+        previous=t
+        for(let i=0;i<4;i++){
+          a.step(step,{tuck:true,post:a.distance<14})
+          for(let e of a.events.splice(0))lens.event(e,a,opt)
+        }
+        lens.draw(a,1/30,opt)
+        if(warmup<45)warmup++
+        else{
+          periods.push(delta)
+          index++
+          if(index%30===0||index===frames){
+            const p=[...periods].sort((u,v)=>u-v)
+            const q=percent=>p[Math.floor(percent*p.length)].toFixed(2)
+            stats.textContent=[index+' frames · '+(1000*p.length/p.reduce((u,v)=>u+v,0)).toFixed(1)+' fps',
+              'ms · p50 '+q(.5)+' · p95 '+q(.95)+' · p99 '+q(.99),
+              el('slope').width+'×'+el('slope').height+' · '+view.renderer.info.render.calls+' calls · '+a.terrain+(index===frames?' · Done':'')].join('\n')
+          }
+        }
+        if(index<frames)requestAnimationFrame(loop)
+      }
+      function clampFrames(str){return Math.max(90,Math.min(Number(str)||540,1500))}
+      requestAnimationFrame(loop);return
+    }
     let ticks=0
     for(;ticks<Math.min(600,d)*120;ticks++){
       a.step(1/120,{tuck:true,post:a.distance<14})

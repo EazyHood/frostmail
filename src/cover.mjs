@@ -2,12 +2,15 @@
 import * as T from 'three'
 import {C,v,TAU,group,instances,vertexGeometry,add,box,bake,rod,patch,palette as p} from './craft.mjs'
 import {clamp,ramp,lerp,random} from './route.mjs'
+import {polish} from './reflection.mjs'
+import {vanes,sway} from './alpine.mjs'
 import {skyline,palettes} from './sky.mjs'
 import {fir,rock} from './scenery.mjs'
 import {ground,incline,lake,stops,vents,spurs,routes,LIMIT} from './valley.mjs'
 
 export function weather(world){
   const s=skyline(world,0),uniform=s.sky.material.uniforms
+  world.userData.horizon=s.sky.parent
   for(let chain of s.chains){chain.material.depthWrite=false;chain.material.depthTest=false}
   const dim=C(0x6596b6),white=C(0xffffff),c=C(0)
   return (camera,p,t,mix)=>{
@@ -64,9 +67,34 @@ function paintedSnow(book){
     g.setLineDash([.7,1.36]);g.strokeStyle='#cd733b';g.lineWidth=.72;g.stroke();g.setLineDash([])
   }
   for(let tree of book.obstacles){
-    let r=tree.r*2.1
-    patch(tree.x-r*.39,tree.z+r*.42,r*.73,r*1.55,'#5f84ac42',.72)
-    for(let k=1;k<=4;k++)patch(tree.x,tree.z,r*.28*k,r*.26*k,'#48668528')
+    // A blue contact shadow under each branch tier beyond the live
+    // shadow frustum. The density tapers towards the crown's tip.
+    if(tree.kind==='pine'){
+      const s=(tree.r-.94)/.42
+      g.save();g.translate(tree.x,tree.z);g.rotate(.53);g.scale(s,s)
+      const fade=g.createLinearGradient(0,0,0,6.72)
+      fade.addColorStop(0,'#28537876');fade.addColorStop(.65,'#2f5a854f');fade.addColorStop(1,'#335ea732')
+      g.fillStyle=fade;g.beginPath()
+      g.moveTo(-.16,0)
+      for(let k=0;k<5;k++){
+        const r=(1.52-.23*k)
+        g.lineTo(-r,1.13+k);g.lineTo(-r*.25,2.96+k*.82)
+      }
+      g.lineTo(0,6.73)
+      for(let k=4;k>=0;k--){
+        const r=1.52-.23*k
+        g.lineTo(r*.29,2.96+k*.82);g.lineTo(r,1.13+k)
+      }
+      g.lineTo(.18,0);g.fill()
+      patch(0,.38,1.46,1.25,'#42678841')
+      patch(0,.12,.89,.68,'#2f485947')
+      g.restore()
+    }else{
+      const r=tree.r
+      const d=tree.kind==='rock'?.71:1
+      patch(tree.x-r*.43*d,tree.z+r*.57*d,r*.96*d,r*1.54*d,'#365a7e63',.53)
+      patch(tree.x,tree.z,r*d,r*.84*d,'#2437593e')
+    }
   }
   for(let i=0;i<19000;i++)patch(rng()*800-400,rng()*800-400,.12+rng()*.9,.08+rng()*.3,i%3?'#abc3d455':'#ffffffe0',-.56)
   const tex=new T.CanvasTexture(paper);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
@@ -110,7 +138,7 @@ function shimmer(world){
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(index);geo.computeVertexNormals()
-  const sheet=new T.Mesh(geo,roughness());sheet.receiveShadow=true;world.add(sheet)
+  const sheet=new T.Mesh(geo,roughness());sheet.receiveShadow=true;world.add(sheet);polish(sheet)
 }
 function snow(world,book){
   const material=new T.MeshLambertMaterial({vertexColors:true,map:paintedSnow(book)})
@@ -164,19 +192,26 @@ function groves(world,book){
     const coarse=group(world),fine=group(world)
     const small=[...poses[0],...poses[1],...poses[2]]
     if(small.length)instances(coarse,shapes[0],small,false)
-    for(let i=0;i<=3;i++)if(poses[i].length)instances(fine,shapes[i],poses[i],true)
-    tiles.push({x,z,fine,coarse})
+    if(poses[3].length)instances(coarse,shapes[3],poses[3],false)
+    const trees=[]
+    for(let i=0;i<=3;i++)if(poses[i].length){
+      const sets=instances(fine,shapes[i],poses[i],true)
+      if(i<3)trees.push(...sets)
+    }
+    tiles.push({x,z,fine,coarse,trees})
   }
-  return a=>{
-    for(const {x,z,fine,coarse} of tiles){
+  return (a,reduce,dt)=>{
+    for(const tile of tiles){
+      const {x,z,fine,coarse}=tile
       const d=(x-a.x)**2+(z-a.z)**2
       fine.visible=d<125**2
+      if(fine.visible)sway(tile,a,reduce,Math.min(.064,dt))
       coarse.visible=d<343**2&&!fine.visible
     }
   }
 }
 
-function jump(parent,d){
+function jump(parent,d,hooks){
   const g=group(parent,d.x,ground(d.x,d.z),d.z)
   const f=Math.sin(d.dir),n=-Math.cos(d.dir),[gx,gz]=incline(d.x,d.z)
   g.rotation.order='YXZ';g.rotation.y=-d.dir
@@ -196,12 +231,17 @@ function jump(parent,d){
       box(planks,i%2?p.milk:p.red,sign*3.78,.88-.111*z,z,.24,.29,1.49).rotation.x=.112
     }
     rod(planks,p.red,[sign*3.88,-.86,0],[sign*3.88,3.42,0],.084)
-    patch(planks,p.sun,[[sign*3.88,3.42,0],[sign*5.17,3.16,0],[sign*3.88,2.73,0]],[0,1,2,2,1,0])
+    const peg=sign*3.88
+    rod(planks,p.sun,[peg,3.4,0],[peg,3.76,0],.124,.124,7)
+    const hook=g.localToWorld(v(peg,3.63,0))
+    hooks.push({x:hook.x,y:hook.y,z:hook.z})
   }
   bake(planks)
 }
 export function dress(world,book){
   snow(world,book)
-  for(let d of spurs)jump(world,d)
-  return groves(world,book)
+  const hooks=[]
+  for(let d of spurs)jump(world,d,hooks)
+  const flags=vanes(world,hooks),trees=groves(world,book)
+  return (a,reduce,dt)=>{flags(a,reduce);trees(a,reduce,dt)}
 }

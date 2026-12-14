@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {windAt} from './runners.mjs'
 import {TAU,group,instances,box,bake,rod,patch,v,oval,light,pipe,hoop,C,palette as p} from './craft.mjs'
 import {ground,stops,boots,station,gap,vents} from './valley.mjs'
 import {random,curve,ramp,lerp} from './route.mjs'
@@ -214,11 +215,37 @@ function pennants(parent,width,h){
     for(let j=0;j<6;j++)box(ribbon,j%2?p.red:p.milk,sign*width,j*.389+.25,0,.223,.346,.22)
   }
   pipe(ribbon,p.rope,Array.from({length:11},(_,i)=>cord(width*(i/5-1))),.038)
+  bake(ribbon)
+  // Every pennant has a fixed top edge and a trailing, flexible tip.
+  // One dynamic strip per village avoids 119 independent objects.
+  const geo=new T.BufferGeometry(),xyz=[],color=[],ids=[]
+  const flags=[]
   for(let i=-8;i<=8;i++){
-    const x=width*i*.108,y=cord(x)[1],triangle=[[x-.245,y,0],[x+.245,y,0],[x+.047,y-.739,.109]]
-    patch(ribbon,[p.red,p.milk,p.sun,p.coat][(8+i)%4],[...triangle,...triangle],[0,1,2,5,4,3])
+    const x=width*i*.108,y=cord(x)[1],tint=C([p.red,p.milk,p.sun,p.coat][(8+i)%4])
+    const u=xyz.length/3
+    flags.push({x,y,u})
+    for(const [dx,dy] of [[-.245,0],[.245,0],[-.121,-.39],[.121,-.39],[.047,-.739]]){
+      xyz.push(x+dx,y+dy,0)
+      color.push(tint.r,tint.g,tint.b)
+    }
+    for(const j of [0,2,1,1,2,3,2,4,3])ids.push(j+u)
   }
-  return bake(ribbon)
+  const pos=new T.Float32BufferAttribute(xyz,3)
+  geo.setAttribute('position',pos);geo.setAttribute('color',new T.Float32BufferAttribute(color,3))
+  geo.setIndex(ids);geo.computeVertexNormals()
+  const cloth=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
+  ribbon.add(cloth)
+  return (t,wind,reduce)=>{
+    const push=wind.x*Math.sin(parent.rotation.y)+wind.z*Math.cos(parent.rotation.y)
+    const along=wind.x*Math.cos(parent.rotation.y)-wind.z*Math.sin(parent.rotation.y)
+    for(const {x,y,u} of flags){
+      const a=.083*push+(reduce?0:.12+.041*wind.surge)*Math.sin(6.5*t+x*.95)
+      const b=a+(reduce?0:.096*Math.sin(t*10+x*.75))
+      for(let j of [2,3])pos.setXYZ(u+j,x+(j===2?-.121:.121)+along*.008,y-.39*Math.cos(a),.39*Math.sin(a))
+      pos.setXYZ(u+4,x+.047+along*.029,y-.39*Math.cos(a)-.349*Math.cos(b),.39*Math.sin(a)+.349*Math.sin(b))
+    }
+    pos.needsUpdate=true;geo.computeVertexNormals()
+  }
 }
 function cluster(world,book,s,decor){
   const root=group(world)
@@ -248,13 +275,15 @@ function cluster(world,book,s,decor){
   const mail=group(root,s.x+2.15,ground(s.x+2.15,s.z),s.z)
   const greet=hare(mail,s.id)
   const string=group(post);string.rotation.y=s.id===0?.035:s.face
-  pennants(string,8.3,7.15)
+  const wave=pennants(string,8.3,7.15),wind={}
   const bulbs=[]
   for(let i=0;i<7;i++)bulbs.push(light(string,(i-3)*2.22,6.08+.097*(i-3)**2,0,2.32,0xffbb5b,.51))
   return (a,t,reduce,paint)=>{
     const dist=gap(a,s),alive=a.active.has(s.id),off=s.id===station&&a.next<station
     root.visible=dist<327
     if(!root.visible)return
+    windAt(s.x,s.z,a.airClock,6,wind)
+    if(dist<113)wave(t,wind,reduce)
     const ready=alive||s.id===station&&a.next>=station
     towerAnim(ready,t,reduce)
     for(let key of windows)key.visible=alive||s.id===station
@@ -270,7 +299,7 @@ function cluster(world,book,s,decor){
     if(alive&&dist<132&&!reduce){
       for(let chimney of chimneys)for(let j=0;j<9;j++){
         const phase=(t*.24+j/9)%1
-        paint.put(chimney.x+phase*phase*6.43,chimney.y+6.72*phase,chimney.z+Math.sin(phase*7)*.23,1.36+3*phase,smoke,.48*(1-phase),3)
+        paint.put(chimney.x+phase*phase*wind.x*1.74,chimney.y+(6.72+wind.up)*phase,chimney.z+wind.z*1.71*phase*phase+Math.sin(phase*7)*.23,1.36+3*phase,smoke,.48*(1-phase),3)
       }
     }
   }
@@ -325,7 +354,8 @@ export function neighbourhoods(world,book){
     for(const [i,g] of balloonFleet.entries()){
       const yaw=1.22+i*1.984+t*.006
       g.position.set(Math.cos(yaw)*187,52+14*i+4*Math.sin(.32*t+i),Math.sin(yaw)*187)
-      g.rotation.z=.052*Math.sin(t*.8+i)
+      g.rotation.z=reduce?0:.037*Math.sin(t*.8+i)+.013*a.breeze.x
+      g.rotation.x=reduce?0:-.012*a.breeze.z
     }
   }
 }

@@ -39,8 +39,11 @@ export class Outlook{
     root.position.set(x,a.y+(a.jump?0:a.ramp||0)+.075,z)
     root.rotation.order='YXZ';root.rotation.y=-a.yaw
     const u=ramp(a.jump,0,1)
-    root.rotation.x=lerp(pitch,clamp(a.vy*.017,-.19,.23),u)
-    root.rotation.z=lerp(side,-a.lean*.31,u)
+    const wing=a.fold??0
+    const supportPitch=a.at>.017?a.trackPitch:pitch
+    const supportRoll=a.at>.017?a.trackRoll:side
+    root.rotation.x=lerp(supportPitch,a.trim,u)
+    root.rotation.z=lerp(supportRoll,lerp(-a.lean*.27,a.wingBank*.72,wing),u)
     const cast=this.rider.shadow
     cast.rotation.order='YXZ';cast.rotation.set(pitch,-a.yaw,side,'YXZ')
     cast.rotateX(-Math.PI/2)
@@ -54,11 +57,24 @@ export class Outlook{
     const reset=!this.used||a.rewind>.63
     this.used=true
     const chase=reset?1:1-Math.exp(-(reduce?16:10.7)*dt)
-    this.yaw=wrap(this.yaw+wrap(a.yaw-this.yaw)*chase)
-    this.up=lerp(this.up,position.y,reset?1:1-Math.exp(-12.7*dt))
+    const followYaw=a.yaw+(reduce?0:.34*a.drift)
+    this.yaw=wrap(this.yaw+wrap(followYaw-this.yaw)*chase)
+    const floorTarget=position.y-(reduce?0:a.compression*.57)
+    if(reset){
+      this.up=floorTarget;this.heave=0
+      this.pace=a.speed;this.nod=0;this.scout=0
+    }
+    // A damped camera boom follows sustained motion. The landing has
+    // one soft dip. Fast pole strikes are never copied to the horizon.
+    const w=reduce?25:15.8
+    this.heave=(this.heave+dt*w*w*(floorTarget-this.up))/(1+dt*(1.82*w+dt*w*w))
+    this.up=clamp(this.up+this.heave*dt,floorTarget-1.76,floorTarget+1.95)
+    this.nod=lerp(this.nod,reduce?0:clamp(a.axial/34,-.48,.1),1-Math.exp(-8*dt))
+    this.pace=lerp(this.pace,a.speed,1-Math.exp(-5.3*dt))
+    this.scout=lerp(this.scout,reduce?0:clamp(.71*a.turnRate+.106*a.side,-1.3,1.3),1-Math.exp(-8.1*dt))
     const angle=this.yaw+this.cameraYaw
     const dx=Math.sin(angle),dz=-Math.cos(angle)
-    const offset=(phone?8.38:6.69)+2.29*a.fold+.037*a.speed
+    const offset=(phone?8.38:6.69)+2.29*a.fold+.036*this.pace+this.nod
     const back=v(position.x-offset*dx,this.up+(phone?4.63:4.27)+a.fold*1.76,position.z-offset*dz)
     const close=v(position.x+dx*2,this.up+1.21,position.z+dz*2)
     // Shorten the boom when it would put the lens in a house or a tree.
@@ -75,9 +91,13 @@ export class Outlook{
     this.dist=reset?d:Math.min(d,lerp(this.dist,d,1-Math.exp(-6*dt)))
     back.x=position.x-dx*this.dist;back.z=position.z-dz*this.dist
     back.y-=Math.max(0,offset-this.dist)*.26
-    const slope=ground(position.x+dx*10,position.z+dz*10)-ground(position.x,position.z)
+    const nextHill=ground(position.x+dx*10,position.z+dz*10)-ground(position.x,position.z)
+    this.rise=reset?nextHill:lerp(this.rise,nextHill,1-Math.exp(-8*dt))
+    const slope=this.rise*(1-.69*ramp(a.jump,.5,8))
     back.y=Math.max(back.y-.215*slope,ground(back.x,back.z)+1.44)
     const target=v(position.x+dx*9.7,position.y+1.51+clamp(slope*.72,-3.34,3.69)-1.56*a.fold,position.z+dz*9.7)
+    target.x-=dz*this.scout;target.z+=dx*this.scout
+    target.y+=.34*this.nod
     target.lerp(close,1-ramp(this.dist,1.98,6.25))
     const festival=a.phase==='festival'
     if(festival){
@@ -94,8 +114,8 @@ export class Outlook{
     lens.position.copy(back)
     lens.up.set(0,1,0)
     lens.lookAt(target)
-    if(!reduce&&!festival)lens.rotateZ(.033*a.lean+this.fx.jolt*Math.sin(this.clock*41))
-    lens.fov=(phone?65:60)+(reduce?0:clamp(a.speed/26,0,1)*4.14+a.boost*4.39+3*a.fold)
+    if(!reduce&&!festival)lens.rotateZ(.025*a.lean-.042*a.wingBank*a.fold+this.fx.jolt*Math.sin(this.clock*41))
+    lens.fov=(phone?65:60)+(reduce?0:clamp(this.pace/29,0,1)*4.14+a.boost*4.39+3*a.fold)
     lens.updateProjectionMatrix()
   }
   draw(a,dt,reduce,freeze=false){
@@ -104,7 +124,7 @@ export class Outlook{
     this.place(a)
     this.rider.pose(a,t,false,reduce)
     this.aim(a,lens,dt,reduce)
-    this.ink(a,t,reduce);this.trees(a)
+    this.ink(a,t,reduce);this.trees(a,reduce,dt)
     this.sun(lens,this.rider.root.position,t,a.night)
     this.fx.paint.begin()
     this.street(a,t,reduce,this.fx.paint)

@@ -60,6 +60,11 @@ dialog:has(.atlasChart){width:min(94vw,36.5em)}
 .mapNote{text-align:center;font-size:.98em;margin:0 auto .45em;max-width:32em}
 .summaryBar,.roundStats,.endLinks{display:flex;justify-content:space-between;align-items:center;padding:.28em .14em .11em}
 .summaryBar{font-size:.89em}
+.itineraryOpts{display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;gap:.02em .65em;padding:.27em 0}
+.itineraryOpts .toggle{min-height:2.88em;font-size:clamp(11px,2.8vw,.938em)}
+.airMedal{display:flex;align-items:center;gap:.51em;background:#d5f2e7;border:2px dashed #125763;border-radius:.64em;padding:.73em 1em}
+.airMedal .ic{width:1.56em;fill:#f8c657;color:#145358}
+@media(max-height:746px){.atlasChart{max-width:min(95%,46vh)}}
 .summaryBar b{display:flex;align-items:center;gap:.42em}
 .summaryBar .ic{width:1.31em;color:var(--sea)}
 .penpal{padding:1em .02em;border-top:1.6px dashed #223f4656}
