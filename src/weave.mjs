@@ -1,8 +1,9 @@
 // Snow keeps the path you drove. Each sealed letter turns its leg into
 // a fast red trail. Crossing a line at an angle unfolds the paper wing.
+import {headroom} from './viaduct.mjs'
 import {carve,atmosphere,suspend,resetRig,wingStep,touchDown} from './runners.mjs'
 import {curve,clamp,lerp} from './route.mjs'
-import {stops,station,LIMIT,START,radius,gap,angle,wrap,boots,lake,ground,incline,boardAt,vents,Valley,trackDistance} from './valley.mjs'
+import {railY,stops,station,LIMIT,START,radius,gap,angle,wrap,boots,lake,ground,incline,boardAt,vents,Valley,trackDistance} from './valley.mjs'
 
 export const SAVE_WORLD='valleypost.ink.v1'
 export const TOTAL=station+1
@@ -289,7 +290,7 @@ export class Roam{
       if(this.deliver())return
       this.emit('closer');this.actionWait=.68
     }
-    const last=centre(this)
+    const last=centre(this),oldY=this.y
     let steer=clamp(u.steer||0,-1,1)
     this.manualT=steer?1.33:Math.max(0,this.manualT-dt)
     const assisted=this.guide&&!this.manualT&&this.destination!=null
@@ -328,10 +329,12 @@ export class Roam{
     }
     for(const b of this.world.local(this.x,this.z)){
       const gapX=this.x-b.x,gapZ=this.z-b.z,d2=gapX*gapX+gapZ*gapZ
-      if(d2>=b.r*b.r||this.jump>(b.kind==='rock'?1.42:b.kind==='pine'?10:17))continue
+      const rim=b.kind==='bridge'?3.98:b.r
+      const above=b.kind==='bridge'?this.y>railY(b.x)+1.2:this.jump>(b.kind==='rock'?1.42:b.kind==='pine'?10:17)
+      if(d2>=rim*rim||above)continue
       const d=Math.sqrt(d2)
       const vx=d>1e-6?gapX/d:-forward,vz=d>1e-6?gapZ/d:-north
-      this.x=b.x+vx*(b.r+.035);this.z=b.z+vz*(b.r+.035)
+      this.x=b.x+vx*(rim+.035);this.z=b.z+vz*(rim+.035)
       const fn=forward*vx+north*vz,rn=-vx*north+vz*forward
       const closing=-(fn*this.speed+rn*this.side)
       if(closing>0){
@@ -351,6 +354,14 @@ export class Roam{
         this.bodySpin=clamp(this.bodySpin+twist,-4.4,4.4)
         this.routeTime=0
       }
+    }
+    // Integrate an existing flight before measuring travel. A blocked
+    // sweep must not earn glide distance or draw a trail through a pier.
+    const airborne=this.jump>.01
+    if(airborne){
+      this.hang+=dt
+      this.y+=wingStep(this,dt,!!u.brake)
+      headroom(this,last.x,last.z,oldY)
     }
     const travel=gap(last,this)
     this.s+=travel
@@ -380,8 +391,7 @@ export class Roam{
     this.onBoard=board&&Math.abs(wrap(this.yaw-board.dir))<1.22&&board.u>-1.62
     if(this.jump>.01){
       this.tripLength+=travel
-      this.hang+=dt
-      this.y+=wingStep(this,dt,!!u.brake)
+      if(!airborne){this.hang+=dt;this.y+=wingStep(this,dt,!!u.brake)}
       this.jump=this.y-under
       this.flight=clamp(this.hang/this.flightLength,0,1)
       if(this.jump<=.01){

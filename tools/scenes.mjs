@@ -1,3 +1,4 @@
+import {ground,rail,railY} from '../src/valley.mjs'
 import {Roam} from '../src/weave.mjs'
 import {Outlook} from '../src/outlook.mjs'
 import {Ride} from '../src/ride.mjs'
@@ -104,6 +105,12 @@ async function run(){
       for(const e of a.events.splice(0)){
         if(d-ticks/120<1.3)lens.event(e,a,false)
       }
+    }
+    if(q.has('span')){
+      const x=Number(q.get('span')),z=rail(0)+Number(q.get('beyond')||8)
+      const y=railY(0)-Number(q.get('drop')||12)
+      Object.assign(a,{x,z,y,jump:y-ground(x,z),yaw:Math.PI,glider:1,fold:1,flight:.6,at:42,speed:18})
+      a.found=new Set([0,1,2,3,4,5,6,7,8])
     }
     lens.clock=d
     lens.draw(a,.01,false)

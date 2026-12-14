@@ -4,7 +4,7 @@ import {ValleyFX,threads} from './flight.mjs'
 import {dress,weather} from './cover.mjs'
 import {neighbourhoods} from './hamlets.mjs'
 import {railway} from './express.mjs'
-import {ground,incline,stops,gap,wrap,angle} from './valley.mjs'
+import {railY,ground,incline,stops,gap,wrap,angle} from './valley.mjs'
 import {curve,ramp,lerp,clamp} from './route.mjs'
 import {Courier} from './courier.mjs'
 import {release} from './view.mjs'
@@ -80,10 +80,10 @@ export class Outlook{
     // Shorten the boom when it would put the lens in a house or a tree.
     let d=offset
     for(const b of a.world.local(position.x,position.z,offset+8)){
-      if(b.kind==='rock'||a.jump>(b.kind==='pine'?6:12))continue
+      if(b.kind==='rock'||(b.kind==='bridge'?position.y>railY(b.x)+1.2:a.jump>(b.kind==='pine'?6:12)))continue
       const u=position.x-b.x,w=position.z-b.z,along=u*dx+w*dz
       const lateral=Math.abs(u*dz-w*dx)
-      let r=b.r+(b.kind==='pine'?1.12:.94)
+      let r=b.r+(b.kind==='bridge'?1.52:b.kind==='pine'?1.12:.94)
       if(along<1.92||along>offset+r||lateral>r)continue
       const hit=along-Math.sqrt(r*r-lateral*lateral)
       d=Math.min(d,Math.max(2.38,hit-.35))

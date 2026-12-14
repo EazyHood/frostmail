@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {C,v,TAU,group,instances,box,bake,rod,patch,oval,light,hoop,palette as p} from './craft.mjs'
+import {windowThrough} from './viaduct.mjs'
 import {rail,railY,ground} from './valley.mjs'
 import {random,clamp,curve} from './route.mjs'
 import {envelope} from './courier.mjs'
@@ -81,7 +82,8 @@ export function railway(world,book){
     const j=q.x+13.5
     arches.push([j,railY(j),(rail(q.x)+rail(q.x+27))*.5,rot(j),1/Math.cos(rot(j))+.003,1])
   }
-  instances(world,pier,pillars);instances(world,bridge(),arches)
+  const focus={value:new T.Vector4()}
+  windowThrough([...instances(world,pier,pillars),...instances(world,bridge(),arches)],focus)
   const cars=Array.from({length:6},(_,i)=>car(i===0,i))
   world.add(...cars)
   const origin=group(world)
@@ -91,6 +93,7 @@ export function railway(world,book){
   }
   bake(origin,false)
   return (a,t,reduce,paint)=>{
+    focus.value.set(a.x,a.y+1.18,a.z,a.phase==='go'?.72+a.fold*2.48:0)
     const active=a.completed
     const front=a.phase==='festival'?Math.min(95,-93+24.4*a.ending):active?((t*19.8+600)%654)-279: -28
     for(const [j,body] of cars.entries()){
