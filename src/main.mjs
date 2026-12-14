@@ -1,3 +1,7 @@
+import {Outlook} from './outlook.mjs'
+import {Roam,bag,SAVE_WORLD} from './weave.mjs'
+import {stops} from './valley.mjs'
+import * as atlas from './atlas.mjs'
 import {Alpine} from './view.mjs'
 import {victoryTime} from './finish.mjs'
 import {Pace} from './pace.mjs'
@@ -11,7 +15,16 @@ const el=id=>document.getElementById(id)
 const screen=el('ui'),dialog=el('dialog'),boot=el('boot'),canvas=el('slope')
 const fallback=matchMedia('(prefers-reduced-motion:reduce)').matches
 let saved=true,prepared,storage,pace,cameraIndex=0
+let dispatch,landscape,adventure=true,worldData,roamAnnouncement=0,rideSave=0,arrived=false
+const wild=()=>stage==='roam'||stage==='evening'
+const musicLevel=()=>wild()?Math.min(2,Math.floor(dispatch.next/2)):pref.level
+function valSave(){
+  if(!dispatch)return
+  worldData=dispatch.snapshot()
+  try{storage.setItem(SAVE_WORLD,JSON.stringify(worldData))}catch{saved=false}
+}
 try{storage=window.localStorage;prepared=JSON.parse(storage.getItem(SAVE))}catch{saved=false}
+try{worldData=JSON.parse(storage.getItem(SAVE_WORLD))}catch{}
 const pref=profile(prepared,navigator.language,fallback)
 const audio=new Score(pref)
 let c=ui.copy(pref.lang)
@@ -47,7 +60,16 @@ function aim(name){
 }
 function mount(){
   syncLang()
-  if(stage==='home')screen.innerHTML=ui.home(c,pref,ride.route)
+  if(stage==='home'){
+    const {legs,stats}=bag(worldData)
+    screen.innerHTML=adventure?atlas.title(c,pref,{next:legs.length,stats,completed:legs.length===7}):atlas.foldback(ui.home(c,pref,ride.route),pref)
+  }
+  else if(stage==='roam'){
+    screen.innerHTML=atlas.cockpit(c,pref,dispatch)
+    meter=Object.fromEntries([...screen.querySelectorAll('[id]')].map(n=>[n.id,n]))
+    atlas.refresh(meter,c,pref,dispatch)
+  }
+  else if(stage==='evening')screen.innerHTML=atlas.evening(c,pref,dispatch)
   else if(stage==='results')screen.innerHTML=ui.letter(c,pref,ride,results)
   else {
     screen.innerHTML=ui.hud(c,pref,ride.route)
@@ -58,12 +80,14 @@ function mount(){
     meter.lastMail=-1;meter.lastNum=-1
     priority=0;lastToast=0
   }
-  if(focusMode&&['home','results'].includes(stage))aim()
+  if(focusMode&&['home','results','evening'].includes(stage))aim()
   mustRedraw=true
 }
 function form(action){
   let title,content
-  if(action==='camera'){title=c.snapshot;content=ui.postcard(c,ride,cameraIndex)}
+  const wildSheet=wild()?atlas.sheets(action,c,pref,dispatch):null
+  if(wildSheet)[title,content]=wildSheet
+  else if(action==='camera'){title=c.snapshot;content=ui.postcard(c,wild()?dispatch:ride,cameraIndex)}
   else if(action==='help'){title=c.practice;content=ui.help(c,pref)}
   else if(action==='credits'){title=c.license;content=ui.credits(c)}
   else if(action==='pause'){title=c.paused;content=ui.paused(c,pref,ride.route)}
@@ -72,7 +96,7 @@ function form(action){
   dialog.innerHTML=ui.sheet(c,title,content)
   dialog.querySelector('h2').id='dialogTitle'
   if(action==='camera'){
-    try{el('proof').src=view.photograph(ride,cameraIndex)}
+    try{el('proof').src=wild()?landscape.photograph(dispatch,cameraIndex):view.photograph(ride,cameraIndex)}
     catch{el('cameraNote').textContent=c.noPhoto;dialog.querySelector('[data-act="print"]').disabled=true}
   }
   if(action==='credits')el('licenses').textContent=el('copyright').content.textContent
@@ -84,7 +108,7 @@ function push(name){
   if(modal.at(-1)===name)return
   clearInput()
   modal.push(name)
-  if(stage!=='home'||name==='pause')audio.change('pause',pref.level)
+  if(stage!=='home'||name==='pause')audio.change('pause',musicLevel())
   form(name)
 }
 function closeAll(){
@@ -99,12 +123,13 @@ function pop(){
   if(modal.length)form(modal.at(-1))
   else{
     closeAll()
-    if(stage==='play'||stage==='arming')audio.change('continue',pref.level)
+    if(stage==='play'||stage==='arming'||stage==='roam')audio.change('continue',musicLevel())
     if(focusMode)aim()
   }
 }
 function pause(){
-  if(dialog.open||!['play','arming'].includes(stage))return
+  if(dialog.open||!['play','arming','roam'].includes(stage))return
+  if(stage==='roam')valSave()
   push('pause')
 }
 function detail(){
@@ -117,6 +142,7 @@ function detail(){
 function choose(n,where='home'){
   if(!view)return
   closeAll()
+  if(wild()){valSave();dispatch=null;landscape=null}
   stage=where;timer=0;count=0;accum=0;transition=0
   pref.level=((n%COUNT)+COUNT)%COUNT
   ride=new Ride(pref.level,pref.guide?'guided':'standard')
@@ -132,8 +158,108 @@ function choose(n,where='home'){
   }
   prev=performance.now()
 }
+function explore(fresh=false){
+  closeAll()
+  const book=dispatch?.world
+  dispatch=fresh&&dispatch?dispatch.replay():new Roam(worldData,pref.guide,book)
+  if(!landscape)landscape=new Outlook(view,dispatch)
+  else {landscape.used=false;landscape.clock=0;landscape.fx.cue({kind:'return'},dispatch,0,pref.reduce)}
+  landscape.resetLens?.()
+  stage='roam';timer=0;accum=0;rideSave=0;arrived=false;roamAnnouncement=0
+  mount();valSave();detail()
+  audio.change('ride',musicLevel());audio.hit('go')
+  document.activeElement?.blur();prev=performance.now()
+}
+function updateRoam(dt){
+  const a=dispatch
+  timer+=dt
+  const u=input()
+  if(u.brake)a.power=false
+  const v=atlas.prose(pref)
+  const notice=(t,x='',d)=>{atlas.bulletin(meter,t,x,a,d);speak(t+' '+x)}
+  accum+=dt
+  while(accum>=1/120){
+    u.post=mailTap;mailTap=false
+    a.step(1/120,u)
+    accum-=1/120
+    for(const e of a.events.splice(0)){
+      landscape.event(e,a,pref.reduce)
+      if(e.kind==='deliver'){
+        valSave()
+        const addr=stops[e.place]
+        notice((e.air?v.air:e.perfect?v.perfect:v.done)+' · '+addr.owner,use(addr.benefit),3.25)
+        audio.hit('post',{bullseye:e.perfect||e.air})
+        if(e.place===4)audio.hit('villageBell')
+        if(audio.level!==musicLevel())audio.change('ride',musicLevel())
+        valSave();roamAnnouncement=a.at+4.1
+      }else if(e.kind==='finish'){
+        audio.hit('finish');audio.hit('whistle');audio.change('home',2)
+        valSave()
+      }else if(e.kind==='find'){
+        if(e.crown){notice(v.crown,a.completed?v.ready:v.treasure,5);audio.hit('finish');roamAnnouncement=a.at+5}
+        else {
+          notice(v.found+' · '+a.found.size+'/9',a.found.size%3===0?v.book:v.finds,2.68)
+          audio.hit('stamp',{chain:a.found.size});roamAnnouncement=a.at+2.9
+        }
+        valSave()
+      }else if(['jump','vent','knot','soar'].includes(e.kind)){
+        if(e.kind==='knot'||roamAnnouncement<a.at)notice(e.kind==='knot'?v.knot:a.glider?v.loop:v.kick,e.kind==='knot'?v.gliding:'',1.65)
+        audio.hit('lift');if(a.glider)audio.hit('unfold')
+      }else if(e.kind==='land'){
+        audio.hit('land',{flair:a.fold})
+        if(e.wing&&roamAnnouncement<a.at&&e.metres>26&&a.offering===null)notice(Math.round(e.metres)+' m',v.land,1.38)
+      }else if(e.kind==='impact'){
+        audio.hit('impact')
+        if(roamAnnouncement<a.at&&a.speed<4&&!a.guide)notice(v.bump,'',1.22)
+      }else if(e.kind==='edge'){notice(v.edge);audio.hit('reset')}
+      else if(e.kind==='return'){notice(v.returned);audio.hit('reset');valSave()}
+      else if(e.kind==='closer')notice(a.skyride?v.crown:a.completed?v.found:v.miss,a.skyride?v.ready:a.completed?Math.round(a.distance)+' m':'',1.41)
+    }
+  }
+  if(a.at-rideSave>=1.35){rideSave=a.at;valSave()}
+  const near=a.offering!==null
+  if(near&&!arrived){audio.hit('available');speak(v.now+' · '+use(stops[a.offering].name))}
+  arrived=near
+  if(a.phase==='festival'&&a.ending>=(pref.reduce?3.1:7.55)){stage='evening';dispatch.phase='rest';clearInput();valSave();mount()}
+}
 function act(name){
   if(!view||!name)return
+  if(name==='explore'&&stage==='home'){explore();return}
+  if(name==='trials'||name==='valleyFront'){
+    adventure=name==='valleyFront'
+    choose(pref.level)
+    if(focusMode)aim(adventure?'explore':'ride')
+    return
+  }
+  if(wild()){
+    if(name==='fresh'){explore(true);return}
+    if(name==='skipScene'&&dispatch.phase==='festival'){dispatch.ending=8;return}
+    if(name==='keep'){
+      stage='roam';dispatch.phase='go';dispatch.power=false;dispatch.ending=0;dispatch.wave=0;dispatch.wiggle=0
+      clearInput();mount();audio.change('ride',musicLevel());return
+    }
+    if(name==='cruise'){dispatch.power=!dispatch.power;return}
+    if(name==='resetHere'){dispatch.reset();closeAll();audio.change('continue',musicLevel());return}
+    if(['guidebook','atlas','album','restartRound'].includes(name)){push(name);return}
+    if(name.startsWith('seek')&&dispatch.completed){
+      const id=Number(name.slice(4))
+      if(dispatch.seek(id)){
+        closeAll();valSave();audio.change('continue',musicLevel())
+        atlas.bulletin(meter,atlas.prose(pref).found+' '+(id+1),atlas.prose(pref).close,dispatch,1.51)
+      }
+      return
+    }
+    if(name.startsWith('pick')){
+      const id=Number(name.slice(4))
+      if(dispatch.available(id)){
+        dispatch.select(id);closeAll();valSave();audio.change('continue',musicLevel())
+        atlas.bulletin(meter,use(stops[id].name),atlas.prose(pref).close,dispatch,1.6)
+        speak(use(stops[id].name))
+      }
+      return
+    }
+    if(name==='postNow'){if(stage==='roam'&&!dialog.open)mailTap=true;return}
+  }
   if(name==='postNow'){
     if(stage==='play'&&!dialog.open&&!ride.prepared)mailTap=true
     return
@@ -145,7 +271,7 @@ function act(name){
     if(/^cam[0-3]$/.test(name)){cameraIndex=Number(name.at(-1));form('camera');return}
     if(name==='print'){
       const file=document.createElement('a')
-      file.download='Frostmail-0'+(pref.level+1)+'-'+Math.floor(ride.s)+'m-'+(cameraIndex+1)+'.jpg'
+      file.download='Frostmail-'+(wild()?'Valley-':'0'+(pref.level+1)+'-')+Math.floor(wild()?dispatch.s:ride.s)+'m-'+(cameraIndex+1)+'.jpg'
       file.href=el('proof').src
       dialog.appendChild(file);file.click();file.remove()
       return
@@ -156,6 +282,7 @@ function act(name){
   if(name==='retry'||name==='ride'){choose(pref.level,'arming');return}
   if(name==='advance'&&results.next>=0){choose(results.next,'arming');return}
   if(name==='prev'||name==='next'){
+    if(stage==='home'&&adventure){act('trials');return}
     choose(pref.level+(name==='prev'?-1:1));speak(use(ride.route.title))
     if(focusMode)aim(name)
     return
@@ -164,6 +291,10 @@ function act(name){
   else if(name==='sound')pref.mute=!pref.mute
   else if(name==='guide'){
     pref.guide=!pref.guide
+    if(wild()){
+      dispatch.guide=pref.guide
+      if(pref.guide)dispatch.select(dispatch.goal)
+    }
     if(stage==='play'||stage==='arming'){
       ride.mode=pref.guide?'guided':'standard'
       ride.usedGuide||=pref.guide
@@ -233,11 +364,23 @@ window.addEventListener('keydown',e=>{
       e.preventDefault()
       if(!e.repeat){focusMode=true;act('cam'+(cameraIndex+(k==='ArrowLeft'?3:1))%4)}
     }
+    if(k==='KeyQ'&&modal.at(-1)==='atlas'&&!e.repeat){e.preventDefault();pop()}
     if(k==='KeyP'&&modal.at(-1)==='pause'&&!e.repeat){e.preventDefault();pop()}
     return
   }
   if(k==='Escape'||k==='KeyP'){if(!e.repeat)pause();e.preventDefault();return}
   if(k==='KeyM'&&!e.repeat){e.preventDefault();act('sound');return}
+  if(stage==='roam'){
+    if(dispatch.phase==='festival'&&enter){e.preventDefault();act('skipScene');return}
+    if((k==='KeyQ'||k==='KeyC'||k==='KeyH')&&!e.repeat){
+      e.preventDefault();act(k==='KeyC'?'cruise':k==='KeyQ'?'atlas':'guidebook');return
+    }
+    if(k==='KeyE'||enter){e.preventDefault();if(!e.repeat)mailTap=true;return}
+  }
+  if(stage==='evening'){
+    if((enter||k==='Space')&&!(document.activeElement instanceof HTMLButtonElement)){e.preventDefault();if(!e.repeat)act('keep')}
+    return
+  }
   if(stage==='finish'&&enter&&timer>.46){e.preventDefault();timer=3;return}
   if(stage==='home'||stage==='results'){
     if(stage==='home'&&(k==='ArrowLeft'||k==='ArrowRight')){
@@ -245,7 +388,7 @@ window.addEventListener('keydown',e=>{
       if(!e.repeat)act(k==='ArrowLeft'?'prev':'next')
     }else if((enter||k==='Space')&&!(document.activeElement instanceof HTMLButtonElement)){
       e.preventDefault()
-      if(!e.repeat)act(stage==='home'?'ride':results.next<0?'home':'advance')
+      if(!e.repeat)act(stage==='home'?adventure?'explore':'ride':results.next<0?'home':'advance')
     }
     return
   }
@@ -267,13 +410,13 @@ function controller(){
   if(!g){gamepadState=[];return}
   const held=g.buttons.map(b=>b.pressed||b.value>.55)
   const edge=i=>held[i]&&!gamepadState[i]
-  const menu=dialog.open||stage==='home'||stage==='results'
+  const menu=dialog.open||stage==='home'||stage==='results'||stage==='evening'
   if(held.some(Boolean)){focusMode=true;if(!audio.live)audio.enable()}
   if(menu){
     if(edge(9)&&dialog.open&&modal.at(-1)==='pause')pop()
     else if(edge(1)&&dialog.open)pop()
     else if(edge(0)||edge(9)){
-      if(!tabs().includes(document.activeElement))aim(dialog.open?'resume':'ride')
+      if(!tabs().includes(document.activeElement))aim(dialog.open?'resume':stage==='home'&&adventure?'explore':stage==='evening'?'keep':'ride')
       document.activeElement?.click()
     }else if(edge(12)||edge(13))stepFocus(edge(12)?-1:1)
     else if(edge(14)||edge(15)){
@@ -284,6 +427,7 @@ function controller(){
     }else if(edge(3)&&stage==='home'&&!dialog.open)act('guide')
   }else{
     if(edge(9))pause()
+    if(stage==='roam'&&edge(3))act('atlas')
     const x=g.axes[0]||0
     tilt=Math.sign(x)*clamp((Math.abs(x)-.15)/.8,0,1)
     if(held[14])tilt=-1
@@ -466,7 +610,7 @@ function simulate(dt){
   }
 }
 function adaptive(delta){
-  if(pref.quality!==0||delta<=0||stage!=='play'||timer<.62)return
+  if(pref.quality!==0||delta<=0||!['play','roam'].includes(stage)||timer<.62)return
   if(delta>.112)lowFrames+=4
   if(lowFrames>24&&view.resolution<=.61&&view.renderer.shadowMap.enabled){
     view.renderer.shadowMap.enabled=false
@@ -490,6 +634,18 @@ function frame(t){
   const dt=Math.min(.10,delta)
   if(!document.hidden){
     controller()
+    if(wild()){
+      const stop=dialog.open||stage==='evening'
+      if(!stop)updateRoam(dt)
+      audio.tick(dispatch)
+      if(!stop||mustRedraw){
+        adaptive(delta)
+        landscape.draw(dispatch,stop?0:dt,pref.reduce,stop)
+        if(stage==='roam')atlas.refresh(meter,c,pref,dispatch,gamepadState.length>0)
+        mustRedraw=false
+      }
+      requestAnimationFrame(frame);return
+    }
     const stop=dialog.open||stage==='results'
     if(!stop)simulate(dt)
     audio.tick(ride)
@@ -528,6 +684,7 @@ document.addEventListener('visibilitychange',()=>{
     if(audio.live)audio.enable()
   }
 })
+window.addEventListener('pagehide',valSave)
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();error(new Error('WebGL context lost'))})
 async function start(){
   syncLang()

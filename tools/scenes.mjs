@@ -1,3 +1,5 @@
+import {Roam} from '../src/weave.mjs'
+import {Outlook} from '../src/outlook.mjs'
 import {Ride} from '../src/ride.mjs'
 import {Alpine} from '../src/view.mjs'
 import {Score} from '../src/sound.mjs'
@@ -18,10 +20,10 @@ async function checkSound(){
     mixer.change('ride',i)
     const step=60/([116,126,139][i]*3)
     for(let n=0;n*step<duration-1.55;n++)mixer.playBeat(n,n*step+.02,step)
-    const seq=['tick','stamp','post','boost','lift','land','impact','reset','finish']
+    const seq=['tick','stamp','post','boost','lift','unfold','villageBell','whistle','finish','land','seal','available','waiting','impact','reset','go','graze','tap']
     let pending=[]
     for(const [j,k] of seq.entries()){
-      pending.push(test.suspend(1+j*1.54).then(()=>{
+      pending.push(test.suspend(.67+j*.83).then(()=>{
         mixer.hit(k,{chain:6,bullseye:true,flair:.45})
         mixer.tick({phase:'go',speed:27,skid:.84,terrain:'ice',boost:.15})
         return test.resume()
@@ -48,6 +50,24 @@ async function run(){
   const level=Number(q.get('level')||0)
   const rider=new Ride(level,'guided'),c=copy('en')
   const view=new Alpine(el('slope'))
+  if(q.has('valley')){
+    const a=new Roam(null,true)
+    const start=performance.now()
+    const lens=new Outlook(view,a)
+    const d=Number(q.get('valley'))
+    let ticks=0
+    for(;ticks<Math.min(600,d)*120;ticks++){
+      a.step(1/120,{tuck:true,post:a.distance<14})
+      for(const e of a.events.splice(0)){
+        if(d-ticks/120<1.3)lens.event(e,a,false)
+      }
+    }
+    lens.clock=d
+    lens.draw(a,.01,false)
+    el('boot').remove()
+    if(q.has('stats'))el('ui').innerHTML='<div style="position:absolute;top:5%;background:#103a44;padding:5px 9px">Roll '+a.next+' · '+Math.round(performance.now()-start)+' ms · '+view.renderer.info.render.calls+' calls · '+Math.round(view.renderer.info.render.triangles/1000)+'k</div>'
+    return
+  }
   const dist=Number(q.get('metres')||118)
   view.setup(rider.route);rider.start()
   const dt=1/120

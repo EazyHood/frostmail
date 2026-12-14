@@ -68,13 +68,13 @@ const markup={
 }
 export const copy=lang=>markup[lang]
 export const local=(c,v)=>v[c===markup.es?1:0]
-const btn=(act,name,svg='',cls='')=>`<button class="${cls}" type="button" data-act="${act}" aria-label="${name}" title="${name}">${svg||name}</button>`
-const circle=(name,act,k=act)=>btn(act,name,I(k),'circle')
-const go=(action,text,tail='go')=>btn(action,text,`<span>${text}</span>${I(tail)}`,'primary')
-const toggle=(name,value,act,alt=name)=>`<button class="toggle" type="button" data-act="${act}" role="switch" aria-label="${alt}" aria-checked="${value}"><span class="track"></span>${name}</button>`
+export const btn=(act,name,svg='',cls='')=>`<button class="${cls}" type="button" data-act="${act}" aria-label="${name}" title="${name}">${svg||name}</button>`
+export const circle=(name,act,k=act)=>btn(act,name,I(k),'circle')
+export const go=(action,text,tail='go')=>btn(action,text,`<span>${text}</span>${I(tail)}`,'primary')
+export const toggle=(name,value,act,alt=name)=>`<button class="toggle" type="button" data-act="${act}" role="switch" aria-label="${alt}" aria-checked="${value}"><span class="track"></span>${name}</button>`
 const mode=p=>p.guide?'guided':'standard'
-const brand=c=>`<div class="brand">${wing}<span>${c.studio}</span></div>`
-function tools(c,p){
+export const brand=c=>`<div class="brand">${wing}<span>${c.studio}</span></div>`
+export function tools(c,p){
  const m=p.mute
  return `<div class="tools">${btn('lang',c.language,p.lang==='es'?'EN':'ES','circle lang')}${circle(m?c.unmute:c.mute,'sound',m?'off':'on')}${circle(c.settings,'settings')}</div>`
 }

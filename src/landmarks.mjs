@@ -3,7 +3,7 @@ import {at} from './scenery.mjs'
 import {envelope} from './courier.mjs'
 
 // Landmarks are tied to the same metre coordinates as the postal run.
-function houseTower(g,h,bell){
+export function houseTower(g,h,bell){
   rod(g,0x7b412a,[0,-2,0],[0,h,0],2.99,2.36,12)
   for(let i=0;i<4;i++)rod(g,i===3?p.milk:0x4a2d24,[0,.25*h*i+.6,0],[0,.25*h*i+.81,0],3.04-.155*i,3.05-.155*i,12)
   for(let a=0;a<8;a++){
@@ -33,6 +33,13 @@ function windmill(world,r){
   const s=r.letters[0].s+33
   const root=group(world,...at(r,s,-16.8,-.67))
   root.rotation.y=.42
+  const sail=blades(root)
+  return (a,t,reduce)=>{
+    root.visible=s>a.s-18&&s<a.s+229
+    if(root.visible)sail.rotation.z=.41+t*(reduce?.048:.31)
+  }
+}
+export function blades(root){
   const tower=group(root)
   houseTower(tower,8.6,false)
   rod(tower,p.oak,[0,9.23,1.3],[0,9.23,3.87],.44,.35)
@@ -53,12 +60,9 @@ function windmill(world,r){
   rod(sail,p.sun,[0,0,.22],[0,0,.41],.65,.61,12)
   oval(sail,p.red,0,0,.47,.311,.311,.124)
   bake(sail)
-  return (a,t,reduce)=>{
-    root.visible=s>a.s-18&&s<a.s+229
-    if(root.visible)sail.rotation.z=.41+t*(reduce?.048:.31)
-  }
+  return sail
 }
-function gondola(){
+export function gondola(){
   const car=group()
   box(car,0x782436,0,-3.12,0,3.45,1.04,2.68,.28)
   box(car,p.red,0,-2.98,0,3.64,.93,2.76,.25,'lacquer')
@@ -114,6 +118,13 @@ function lift(world,r,s,flip){
 function belfry(world,r){
   const s=r.letters.at(-1).s+34.4
   const root=group(world,...at(r,s,-15.8,-.43));root.rotation.y=.32
+  const play=tower(root)
+  return (a,t,reduce)=>{
+    root.visible=s>a.s-36&&s<a.s+271
+    if(root.visible)play(a.next===r.letters.length,t,reduce)
+  }
+}
+export function tower(root){
   const base=group(root)
   houseTower(base,12.4,true)
   for(const dx of [-1,1])for(const dz of [-1,1]){
@@ -151,10 +162,7 @@ function belfry(world,r){
   bake(bell)
   const shine=light(root,0,15.4,-1.0,8,0xffbc56,.2)
   const lens=light(root,0,25.27,0,5,0xffc63c,.62)
-  return (a,t,reduce)=>{
-    root.visible=s>a.s-36&&s<a.s+271
-    if(!root.visible)return
-    const on=a.next===r.letters.length
+  return (on,t,reduce)=>{
     bell.rotation.z=on&&!reduce?.63*Math.sin(t*4.2):.02
     shine.material.opacity=on?.98:.24
     lens.material.opacity=.56+(on?.33:.082)*Math.sin(t*3)

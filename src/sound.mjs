@@ -102,7 +102,7 @@ export class Score{
     g.gain.linearRampToValueAtTime(amp,time+attack)
     g.gain.exponentialRampToValueAtTime(TINY,time+len)
     osc.connect(g)
-    let dest=this.rooms[bus]
+    let dest=this.rooms[bus]??this.rooms[0]
     if(pan&&c.createStereoPanner){
       const side=c.createStereoPanner()
       side.pan.value=pan;side.connect(dest);g.connect(side)
@@ -116,7 +116,7 @@ export class Score{
     filter.frequency.exponentialRampToValueAtTime(to,time+len)
     g.gain.setValueAtTime(TINY,time);g.gain.linearRampToValueAtTime(amp,time+attack)
     g.gain.exponentialRampToValueAtTime(TINY,time+len)
-    n.connect(filter);filter.connect(g);g.connect(this.rooms[bus])
+    n.connect(filter);filter.connect(g);g.connect(this.rooms[bus]??this.rooms[0])
     n.start(time,this.random());n.stop(time+len+.02)
   }
   chime(note,t,amp=.14,pan=0){
@@ -128,6 +128,9 @@ export class Score{
     const t=this.ctx.currentTime+.004
     const f=(i,n,z=.14,pan=0)=>this.chime(n,t+i,z,pan)
     switch(name){
+      case 'villageBell':for(let j=0;j<3;j++){f(.53*j,62+j*5,.12);f(.53*j+.02,86+j*5,.065)}break
+      case 'unfold':this.breath(t,.225,.117,4300,990,'highpass',0,.013);f(.084,78,.083,-.4);f(.162,86,.094,.43);break
+      case 'whistle':for(let j of [.42,1.53])for(let n of [59,64,70])this.tone(n,t+j,j===.42?.72:1.2,.038,this.reed,.12,0,.055,n+1);this.breath(t+.5,1.8,.082,220,1610,'lowpass',0,.22);break
       case 'tap':this.tone(71,t,.087,.095,this.felt,0,0,.004,78);this.breath(t,.044,.044,2100,840);break
       case 'tick':this.tone(76,t,.166,.19,this.reed);f(0,64,.091);break
       case 'go':f(0,81,.21);f(.08,86,.14);this.breath(t,.65,.136,300,3400,'bandpass',0,.12);break

@@ -6,7 +6,7 @@ import {at} from './scenery.mjs'
 
 // All snow, embers, smoke and paper share one transparent draw call.
 // Diameters are in metres. Fade out before a flake reaches the lens.
-function cloud(world){
+export function cloud(world){
   const capacity=1760,geo=new T.BufferGeometry()
   const attribute=(name,size)=>{
     const a=new T.BufferAttribute(new Float32Array(size*capacity),size)

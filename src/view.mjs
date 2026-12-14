@@ -39,7 +39,7 @@ function collectibles(world,r){
     }
   }
 }
-function release(world){
+export function release(world){
   const materials=new Set(),geo=new Set(),textures=new Set()
   world.traverse(o=>{
     if(o.geometry)geo.add(o.geometry)

@@ -4,7 +4,7 @@ import {at,orient} from './scenery.mjs'
 import {envelope} from './courier.mjs'
 import {random,lerp,clamp,ramp} from './route.mjs'
 const walls=[0x9e392a,0x1e5a65,0xb46a32,0x884432]
-function cabin(type=0,chalet=false){
+export function cabin(type=0,chalet=false){
   const frame=group(),shell=group(frame),inside=group(frame)
   const side=walls[type%4],trim=0xffdc9e,slate=0x273e50
   const w=chalet?4.35:3.1,h=chalet?4.15:3.25,d=chalet?3.45:2.73
@@ -75,7 +75,7 @@ function cabin(type=0,chalet=false){
   bake(shell);bake(inside,false)
   return {shell,inside,w,d,chimY}
 }
-function postLamp(){
+export function postLamp(){
   const g=group()
   rod(g,p.rope,[0,-.61,0],[0,3.48,0],.094,.074)
   box(g,p.red,0,.73,0,.193,.296,.2)

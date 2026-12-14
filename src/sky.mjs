@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {C,v,TAU,group,mesh,vertexGeometry} from './craft.mjs'
 import {random,clamp,lerp} from './route.mjs'
-const palettes=[
+export const palettes=[
   {low:0xffce80,mid:0xff875d,high:0x398ec1,zen:0x2968a3,mist:0xffd1af,base:0xb17d91,cap:0xffebd5,shade:0x6e6e95,
    disk:0xfffcd7,ambient:0xffe9ee,ground:0xc9c6ec,key:0xffd5a6,fog:0xead1c5,snow:0xf1eff5,keyPower:2.0,skyPower:1.63},
   {low:0xffb676,mid:0xe98582,high:0x375692,zen:0x182d6f,mist:0xefb0a1,base:0x785d83,cap:0xdfc7d3,shade:0x4a4976,
@@ -140,7 +140,7 @@ export function skyline(world,level){
   sun.shadow.bias=-.00038;sun.shadow.normalBias=.028
   Object.assign(sun.shadow.camera,{near:1.,far:122,left:-30,right:30,bottom:-29,top:29})
   sun.shadow.camera.updateProjectionMatrix()
-  return {sky,sun,hemi,p,update(cam,pos,t){
+  return {sky,sun,hemi,p,rim,chains,update(cam,pos,t){
     u.clock.value=t;bg.position.copy(cam.position)
     chains.forEach((g,i)=>{g.rotation.y=cam.position.z*(i+.5)*.000124+level*1.9})
     sun.position.copy(pos).add(v(35,46,-38))
