@@ -1,11 +1,16 @@
+import {expose,preset} from './stills.mjs'
 import * as T from 'three'
 import {group,v,box,TAU,bake,light,palette as p} from './craft.mjs'
 import {clamp,lerp,ramp,curve,random} from './route.mjs'
+import {crossing} from './passage.mjs'
 import {skyline} from './sky.mjs'
 import {at,orient,forest,mountainGround} from './scenery.mjs'
 import {Courier,envelope} from './courier.mjs'
 import {village,checkpoints} from './post.mjs'
 import {landmarks} from './landmarks.mjs'
+import {Optic} from './optic.mjs'
+import {footing} from './footing.mjs'
+import {Boom,frameRider,handoff,frameCatch,salute,coverLens} from './lens.mjs'
 import {coast} from './finish.mjs'
 import {Flurry} from './flurry.mjs'
 function collectibles(world,r){
@@ -16,13 +21,30 @@ function collectibles(world,r){
     box(model,0xffc637,i*.123,s*.373,.025,.084,.061,.128,.018)
     box(model,0xffd147,s*.33,i*.148,.025,.059,.104,.118,.018)
   }
-  envelope(model,0,0,.092,.515)
+  // Keep the outline warm and the wax seal legible in moonlight.
+  // The shading underneath still rolls around each perforation.
+  const parcel=envelope(model,0,0,.098,.54)
+  parcel.rotation.z=-.099
+  for(let sign of [-1,1]){
+    box(model,p.berry,0,.278*sign,.09,.46,.012,.012)
+    for(let j=-1;j<=1;j++)box(model,p.milk,j*.069,.216*sign,.09,.037,.036,.014).rotation.z=.785
+  }
   bake(model,false)
+  const paper=model.children[0].material.clone()
+  const bounce={value:[.108,.39,.671][r.level]}
+  paper.onBeforeCompile=shader=>{
+    shader.uniforms.bounce=bounce
+    shader.fragmentShader='uniform float bounce;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float edge=max(0.,1.-abs(dot(normal,normalize(vViewPosition))));edge*=edge;
+        outgoingLight+=diffuseColor.rgb*bounce+vec3(.37,.18,.032)*edge;
+        #include <opaque_fragment>`)
+  }
+  model.children[0].material=paper
   const stamps=r.stamps.map(k=>{
     const q=model.clone()
     const pos=at(r,k.s,k.x,.99+k.h)
     q.position.set(...pos);world.add(q)
-    const gl=light(q,0,0,-.06,2.31,0xffb33d,.51)
+    const gl=light(q,0,0,-.06,r.level===2?3.16:2.68,0xffba45,.51)
     return [q,k,pos[1],gl]
   })
   return (a,t)=>{
@@ -34,7 +56,7 @@ function collectibles(world,r){
       q.position.y=y+.09*Math.sin(u)
       q.rotation.y=.47*Math.sin(.8*u)
       q.rotation.z=.106*Math.sin(u)+.12
-      q.scale.setScalar(1+.0022*Math.max(0,gap))
+      q.scale.setScalar(1+.0061*clamp(gap,0,66))
       gl.material.opacity=.52+.11*Math.sin(u)
     }
   }
@@ -62,10 +84,12 @@ export class Alpine {
     this.renderer.shadowMap.enabled=true
     this.renderer.shadowMap.type=T.PCFSoftShadowMap
     this.renderer.outputColorSpace=T.SRGBColorSpace
+    this.optic=new Optic(this.renderer)
     this.renderer.setClearColor(0xebc59e,1)
     this.scene=null;this.camera=new T.PerspectiveCamera(61,1,.08,780)
     this.clock=0;this.resolution=1
     this.photo=false;this.cx=0;this.jolt=0
+    this.boom=new Boom()
     this.previous=null
     this.resize()
   }
@@ -94,6 +118,7 @@ export class Alpine {
     this.gates=checkpoints(world,r)
     this.stamps=collectibles(world,r)
     this.landmarks=landmarks(world,r)
+    this.crossing=r.level===0?crossing(world,r):null
     this.rider=new Courier(world)
     this.ghost=null
     this.flurry=new Flurry(world,r,this.houses)
@@ -123,48 +148,7 @@ export class Alpine {
     q.root.rotation.y-=b.dx*.031
     q.pose(b,t,false,reduce)
   }
-  photograph(a,index){
-    // A real, paused frame. A separate lens preserves the play camera
-    // and the game clock, even if the device refuses an export.
-    const s=a.s,r=a.route,x=a.x
-    const pos=this.rider.root.position
-    const lens=new T.PerspectiveCamera(55,16/9,.08,780)
-    const side=x>0?-1:1
-    const look=pos.clone().add(v(0,1,0))
-    if(index===0){
-      lens.position.set(...at(r,s-5.9,x*.96,3.4+a.jump*.67))
-      look.set(...at(r,s+10,x*.72,1.45+a.jump*.29))
-      lens.fov=60
-    }else if(index===1){
-      lens.position.set(...at(r,s-2.2,x+side*4.05,1.31+a.jump*.72))
-      look.z-=1.36;lens.fov=43
-    }else if(index===2){
-      lens.position.set(...at(r,s+4.76,x+side*1.76,2.34+a.jump))
-      look.y-=.16;lens.fov=42
-    }else{
-      lens.position.set(...at(r,s-7,x+side*6,13.4+a.jump))
-      look.z-=5.6;lens.fov=52
-    }
-    lens.lookAt(look)
-    lens.updateProjectionMatrix()
-    const renderer=this.renderer,ratio=renderer.getPixelRatio()
-    const size=renderer.getSize(new T.Vector2())
-    const visible=this.ghost?.root.visible
-    try{
-      if(this.ghost)this.ghost.root.visible=false
-      renderer.setDrawingBufferSize(1600,900,1)
-      this.sky.update(lens,pos,this.clock)
-      renderer.render(this.scene,lens)
-      const out=this.canvas.toDataURL('image/jpeg',.962)
-      if(!out.startsWith('data:image/jpeg;base64,'))throw Error('Capture failed')
-      return out
-    }finally{
-      if(this.ghost)this.ghost.root.visible=visible
-      this.sky.update(this.camera,pos,this.clock)
-      renderer.setDrawingBufferSize(size.width,size.height,ratio)
-      renderer.render(this.scene,this.camera)
-    }
-  }
+  photograph(a,index){return expose(this,a,preset(index,a.jump))}
   guide(g){
     const pos=v(...at(this.route,g.s,g.x,6.1)).project(this.camera)
     return {
@@ -187,54 +171,56 @@ export class Alpine {
     const cam=this.camera,position=this.rider.root.position
     const s=a.s,x=a.x
     const entry=clamp(opening,0,1)
-    const press=!!(entry>.5)
+    const press=ramp(entry,.08,.98)
     const mobile=this.phone
     const wind=Math.min(1,a.speed/20)
-    const real=at(r,s,x,.066+a.jump+(!a.jump?r.takeoff(s,x):0))
+    const sole=a.terrain==='ice'?.081:a.terrain==='powder'?.018:.034
+    const real=at(r,s,x,sole+a.jump+(!a.jump?r.takeoff(s,x):0))
     position.set(...real)
     orient(r,this.rider.root,s,x)
     this.rider.root.rotation.y-=a.dx*.031
-    this.rider.root.rotation.y+=entry*(Math.PI*.733+.042*Math.cos(t*.49))
+    this.rider.root.rotation.y+=entry*(Math.PI*.733+(reduce?0:.042*Math.cos(t*.49)))
+    const hold=footing(r,s,x,this.rider.root.rotation.y,real[1]-sole-a.jump,a.jump,a.trim||0,a.lean||0)
+    this.rider.root.rotation.x=hold.pitch
+    this.rider.root.rotation.z=hold.roll
+    position.y=hold.y+sole
     this.rider.root.rotation.z+=a.phase==='recover'?Math.sin((1.25-a.recovery)*7)*.74:0
     this.rider.pose(a,t,press,reduce)
     this.shadowRun(a,t,reduce)
     const cast=this.rider.shadow
     cast.position.set(...at(r,s,x,.052+r.takeoff(s,x)))
-    cast.quaternion.copy(this.rider.root.quaternion)
+    cast.rotation.set(hold.tangent,this.rider.root.rotation.y,hold.bank,'YXZ')
     cast.rotateX(-Math.PI/2)
     cast.material.opacity=.51/(1+a.jump*.85)
-    this.ground(s);this.trees(s);this.houses.update(a,this.flurry.parcel?a.next-1:-1);this.gates(a,t);this.stamps(a,t)
+    this.ground(s);this.trees(s);this.houses.update(a,this.flurry.parcel?a.next-1:-1,t,reduce);this.gates(a,t,reduce);this.stamps(a,reduce?0:t)
     const reset=this.previous===null||this.previous>s+.45
     this.previous=s
+    const boom=this.boom.move(a,dt,reduce,reset)
     if(reset)this.cx=x
     this.cx=lerp(this.cx,x,1-Math.exp(-6.8*dt))
     const ndx=clamp(a.dx*.038,-.45,.45)
-    const offset=mobile?7.76:6.04
-    const follow=v(r.center(s-offset)+this.cx*.94-ndx, r.height(s,x)+(mobile?4.7:4.20)+a.jump*.53+.18*a.tuck,-s+offset)
-    const next=v(r.center(s+11)+this.cx*.77+ndx*.71,r.spine(s+11)+(mobile?2.0:2.02)+a.jump*.24,-s-11)
-    const wait=reduce?0:Math.sin(t*.26)
-    const hW=clamp((this.aspect-1.)*.6,.04,.55)
-    const from=v(r.center(s)-1.65+.12*wait,real[1]+(mobile?1.78:1.52),-s+(mobile?5.23:4.64)+.085*wait)
-    const focus=v(real[0]-(mobile?.025:1.37+hW*.70),real[1]+(mobile?.91:.98),-s-.54)
+    const side=handoff(a,this.aspect,reduce)*(1-entry)
+    const offset=(mobile?7.72:5.54)-boom.snap+1.93*Math.abs(side)
+    const follow=v(r.center(s-offset)+this.cx*.94-ndx-side*1.338, r.height(s,x)+(mobile?4.44:3.61)+a.jump*.54+.16*a.tuck-boom.dip,-s+offset)
+    const next=v(r.center(s+11)+this.cx*.77+ndx*.71+boom.look,r.spine(s+11)+(mobile?2.0:2.02)+a.jump*.24,-s-11)
+    const cover=entry?coverLens(this.aspect,reduce?0:Math.sin(t*.26)):null
+    const from=cover?v(r.center(s)+cover.x,real[1]+cover.y,-s+cover.z):follow
+    const focus=cover?v(real[0]+cover.aim,real[1]+cover.look,-s-.54):next
     cam.position.copy(follow.lerp(from,entry))
     cam.up.set(0,1,0)
     cam.lookAt(next.lerp(focus,entry))
-    cam.rotateZ((reduce?0:.038)*a.lean*(1-entry)+this.jolt*Math.sin(t*41))
-    cam.fov=lerp((mobile?65:62)+(reduce?0:3.3*wind+4.7*a.boost),(mobile?53:37),entry)
-    if(a.celebrate>0){
-      const u=a.celebrate,theta=u*2.52*(a.x>0?-1:1)
-      const radius=lerp(offset,mobile?5.74:4.77,u)
-      const arc=v(real[0]+radius*Math.sin(theta),real[1]+lerp(mobile?4.7:4.20,mobile?1.52:1.32,u),real[2]+radius*Math.cos(theta))
-      cam.position.lerp(arc,curve(u*2.35))
-      const face=v(real[0],real[1]+(mobile?1.19:1.32),real[2])
-      cam.lookAt(next.lerp(face,curve(u*1.56)))
-      cam.fov=lerp(cam.fov,mobile?53:40,u)
-    }
+    cam.rotateZ(boom.bank*(1-entry)+(reduce?0:this.jolt*Math.sin(t*41)))
+    cam.fov=lerp((mobile?64:59)+Math.abs(side)*(8+6*ramp(this.aspect,.481,.402))+(reduce?0:4.34*wind+4.7*a.boost+boom.kick),cover?.fov??37,entry)
+    frameRider(cam,this.rider.root,ramp(a.jump,0,3),mobile,(1-entry)*(1-(a.celebrate||0)))
+    frameCatch(cam,this.rider.root,side)
+    salute(cam,a,real,mobile)
     cam.updateProjectionMatrix()
     this.jolt*=Math.exp(-6.7*dt)
     this.sky.update(cam,position,t)
     this.landmarks(a,t,reduce)
-    this.flurry.draw(a,t,dt,reduce,reset,this.canvas.height)
-    this.renderer.render(this.scene,cam)
+    this.crossing?.(a,t,reduce,this.canvas.height)
+    this.flurry.draw(a,t,dt,reduce,reset,this.canvas.height,this.rider,press)
+    this.calm=reduce
+    this.optic.draw(this.scene,cam,a,reduce)
   }
 }

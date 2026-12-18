@@ -1,8 +1,9 @@
 import {rail,railY} from './valley.mjs'
 import {clamp} from './route.mjs'
 
-// The rendered span is a circle with its centre 13.25 m under the deck.
-// Transform the sled into the same rotated local span as the stonework.
+// The 25 voussoirs have 9.64 m inner edges. A 9.61 m clearance circle
+// fits within their chords. Work in the rotated frame of the span.
+const vaultRadius=9.61
 export function aperture(x,z,extra=0){
   if(Math.abs(x)>351||Math.abs(z-rail(x))>7+extra)return null
   const start=Math.floor(x/27)*27
@@ -14,9 +15,9 @@ export function aperture(x,z,extra=0){
   const across=(zm-slope*xm)/norm
   if(Math.abs(across)>3.06+extra)return null
   const along=(xm+zm*slope)/(norm*norm)
-  const dist=Math.min(10.2,Math.abs(along)+extra/norm)
+  const dist=Math.min(vaultRadius,Math.abs(along)+extra/norm)
   const beam=railY(mid)
-  return {bottom:beam-13.25+Math.sqrt(Math.max(0,10.2**2-dist**2))-.59,
+  return {bottom:beam-13.25+Math.sqrt(Math.max(0,vaultRadius**2-dist**2)),
     top:beam+1.2,across,slope,along,norm}
 }
 

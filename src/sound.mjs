@@ -1,6 +1,8 @@
 // Original score, performed on the Web Audio clock. Each pass has its own
 // tempo, voicings and tune. Motifs develop over two groups of eight bars.
-import {random,clamp} from './route.mjs'
+import {strikes} from './peal.mjs'
+import {random,clamp,shelter} from './route.mjs'
+import {Foley} from './foley.mjs'
 const voicings={
   D:[38,57,62,66,69,76],G:[43,55,59,62,69,71],A:[45,57,61,64,69,71],
   Bm:[35,54,59,62,66,73],Em:[40,55,59,64,66,71],F:[42,54,58,61,66,73],
@@ -22,6 +24,7 @@ const hz=n=>440*Math.pow(2,(n-69)/12)
 const TINY=.0001
 export class Score{
   constructor(pref){
+    this.foley=new Foley(this)
     this.pref=pref;this.live=false;this.ctx=null;this.scene='home';this.level=0;this.random=random(4944)
   }
   create(context){
@@ -60,6 +63,15 @@ export class Score{
       sound.start(0,this.random()*2)
       return {filter,sound,amp,pan}
     })
+    // Early reflections of the two runners in a narrow stone or ice
+    // gallery. Route the music separately to keep the beat legible.
+    this.gallery=node(this.rooms[0],0)
+    for(const channel of [1,2,5]){
+      const bounce=c.createDelay(.16)
+      bounce.delayTime.value=.038+channel*.012
+      this.tracks[channel].amp.connect(bounce)
+      bounce.connect(this.gallery)
+    }
     this.live=true;this.change(this.scene,this.level);this.adjust()
   }
   enable(){
@@ -77,12 +89,13 @@ export class Score{
     const p=this.pref,t=this.ctx.currentTime
     this.master.gain.setTargetAtTime(p.mute?0:.73,t,.03)
     this.music.gain.setTargetAtTime((p.music/100)**1.42*(this.scene==='pause'?.24:1.12),t,.16)
-    this.effects.gain.setTargetAtTime((p.fx/100)**1.26,t,.04)
+    this.effects.gain.setTargetAtTime((p.fx/100)**1.26*(this.scene==='pause'?.13:1),t,.04)
   }
   change(scene,level){
     this.scene=scene;this.level=level
     if(!this.live)return
     if(!['pause','continue'].includes(scene)){
+      this.foley.reset()
       this.step=0;this.due=this.ctx.currentTime+.078
     }
     if(scene==='continue')this.scene='ride'
@@ -92,6 +105,7 @@ export class Score{
   quiet(){
     if(!this.live)return
     for(const s of this.tracks)s.amp.gain.setTargetAtTime(0,this.ctx.currentTime,.045)
+    this.gallery?.gain.setTargetAtTime(0,this.ctx.currentTime,.04)
     this.was=false
   }
   tone(note,time,len,amp,wave='sine',pan=0,bus=0,attack=.008,endPitch=0){
@@ -112,27 +126,64 @@ export class Score{
     }else g.connect(dest)
     osc.start(time);osc.stop(time+len+.012)
   }
-  breath(time,len,amp,from,to,kind='bandpass',bus=0,attack=.004,q=1.24){
+  breath(time,len,amp,from,to,kind='bandpass',bus=0,attack=.004,q=1.24,pan=0){
+    if(!this.live||amp<.0005)return
     const c=this.ctx,n=c.createBufferSource(),filter=c.createBiquadFilter(),g=c.createGain()
     n.buffer=this.noise
     filter.type=kind;filter.Q.value=q;filter.frequency.setValueAtTime(from,time)
     filter.frequency.exponentialRampToValueAtTime(to,time+len)
     g.gain.setValueAtTime(TINY,time);g.gain.linearRampToValueAtTime(amp,time+attack)
     g.gain.exponentialRampToValueAtTime(TINY,time+len)
-    n.connect(filter);filter.connect(g);g.connect(this.rooms[bus]??this.rooms[0])
+    n.connect(filter);filter.connect(g)
+    const out=this.rooms[bus]??this.rooms[0]
+    if(pan&&c.createStereoPanner){
+      const side=c.createStereoPanner()
+      side.pan.value=pan;g.connect(side);side.connect(out)
+    }else g.connect(out)
     n.start(time,this.random());n.stop(time+len+.02)
   }
   chime(note,t,amp=.14,pan=0){
     this.tone(note,t,.78,amp,this.bell,pan)
     this.tone(note+12.15,t+.003,.23,amp*.33,'sine',pan)
   }
-  hit(name,a={}){
+  hit(name,a={},at){
     if(!this.live||this.pref.mute)return
-    const t=this.ctx.currentTime+.004
+    const t=at??this.ctx.currentTime+.004
     const f=(i,n,z=.14,pan=0)=>this.chime(n,t+i,z,pan)
     switch(name){
       case 'villageBell':for(let j=0;j<3;j++){f(.53*j,62+j*5,.12);f(.53*j+.02,86+j*5,.065)}break
       case 'unfold':this.breath(t,.225,.117,4300,990,'highpass',0,.013);f(.084,78,.083,-.4);f(.162,86,.094,.43);break
+      case 'foundry':{
+        for(const [j,delay] of strikes.entries()){
+          const pan=j%2?.144:-.123,volume=1-j*.135
+          for(const [note,len,gain] of [[50,2.83,.086],[62,2.26,.119],[65.14,1.67,.041],[69.1,1.13,.062],[74,1.42,.067],[78.07,.85,.02],[81.17,.607,.023]]){
+            this.tone(note,t+delay,len,volume*gain,'sine',pan,0,.007)
+          }
+          this.breath(t+delay,.117,.113,4200,570,'bandpass',0,.002,.81,pan)
+        }
+        break
+      }
+      case 'burner':{
+        // A small valve clack precedes the broad low flame in the skirt.
+        this.breath(t+.21,.083,.114,2380,562,'bandpass',0,.004,.83,.18)
+        for(const [wait,size] of [[.323,1.28],[.928,1.79],[1.84,1.21]]){
+          this.breath(t+wait,size,.34,490,250,'lowpass',0,.141,.76,.17)
+          this.breath(t+wait,size*.83,.089,1526,704,'bandpass',0,.122,.82,.112)
+          this.tone(35.15,t+wait,size,.069,'sine',.17,0,.169,39.27)
+        }
+        break
+      }
+      case 'answer':{
+        // Noor's signal. Two short calls and a sustained one across the gorge.
+        for(const [delay,dur,side] of [[.31,.33,-.08],[.685,.32,-.145],[1.086,1.56,-.21]]){
+          for(const n of [55,62,65.07]){
+            this.tone(n,t+delay,dur,.055,this.reed,side,0,.046,n+.48)
+            this.tone(n-.14,t+delay+.188,dur*.92,.011,this.reed,-side*2,0,.073,n)
+          }
+          this.breath(t+delay,dur+.183,.085,1260,3160,'bandpass',0,.037,1.43,side)
+        }
+        break
+      }
       case 'whistle':for(let j of [.42,1.53])for(let n of [59,64,70])this.tone(n,t+j,j===.42?.72:1.2,.038,this.reed,.12,0,.055,n+1);this.breath(t+.5,1.8,.082,220,1610,'lowpass',0,.22);break
       case 'tap':this.tone(71,t,.087,.095,this.felt,0,0,.004,78);this.breath(t,.044,.044,2100,840);break
       case 'tick':this.tone(76,t,.166,.19,this.reed);f(0,64,.091);break
@@ -147,13 +198,22 @@ export class Score{
         this.breath(t,.097,.145,1020,291,'bandpass',0,.034)
         this.tone(51,t,.16,.139,this.felt,0,0,.006,38)
         if(a.exact){f(.056,78,.12);f(.136,85,.098)}
+        if(a.school)for(const [i,delay] of strikes.entries()){
+          const k=[.053,.044,.032][i]
+          this.tone(74,t+delay,1.24,k,'sine',.43,0,.009)
+          this.tone(85.97,t+delay,.63,k*.61,'sine',.42,0,.005)
+          this.tone(89.34,t+delay,.34,k*.34,'sine',.45,0,.003)
+        }
         break
-      case 'post':
-        this.breath(t,.43,.27,740,4400,'bandpass',0,.12)
-        for(const [i,n] of (a.bullseye?[74,78,81,86]:[69,74,78]).entries())f(i*.094,n,.154,(i-1)*.21)
-        this.tone(52,t+.46,.22,.19,this.felt,0,0,.006,36)
-        this.breath(t+.478,.13,.244,1350,251)
+      case 'post':{
+        const start=a.toss?.217:0,drop=a.toss?.785:(a.duration??.46)
+        if(a.toss)this.breath(t+.073,.116,.124,5300,1660,'bandpass',0,.004)
+        this.breath(t+start,.43,.27,740,4400,'bandpass',0,.12)
+        for(const [i,n] of (a.bullseye?[74,78,81,86]:[69,74,78]).entries())f(start+i*.094,n,.154,(i-1)*.21)
+        this.tone(52,t+drop,.22,.19,this.felt,0,0,.006,36)
+        this.breath(t+drop+.018,.13,.244,1350,251)
         break
+      }
       case 'impact':{
         const strength=clamp(a.force??1,.18,1)
         this.tone(48,t,.42,.29*strength,'sine',0,0,.003,24)
@@ -163,6 +223,23 @@ export class Score{
         break
       }
       case 'reset':f(0,69,.085);f(.09,74,.081);break
+      case 'carve':{
+        const pan=-(a.sign??1)*.71,ice=a.surface==='ice'
+        this.breath(t,.19,.121,ice?4120:1720,ice?1380:520,'bandpass',pan,.008)
+        this.tone(ice?76:64,t+.016,.145,.059,'sine',0,pan,.006,ice?91:79)
+        f(.085,ice?86:78,.071,-pan*.62)
+        break
+      }
+      case 'pop':{
+        const impulse=.35+.65*(a.power??1)
+        for(let i=0;i<2;i++){
+          const pan=i?.37:-.37
+          this.tone(47+i*5,t+i*.028,.128,.126*impulse,this.felt,pan,0,.003,65+i*5)
+          this.breath(t+i*.028,.137,.149*impulse,640,3250,'bandpass',0,.008,1.67,pan)
+        }
+        this.breath(t+.023,.42,.235*impulse,340,2210,'lowpass',0,.063)
+        break
+      }
       case 'land':{
         const pressure=clamp(a.load??.76,.08,1.22)
         const ice=a.surface==='ice',soft=a.surface==='powder'
@@ -173,13 +250,22 @@ export class Score{
           this.tone(ice?74+n*5:60+n*2,at,.108,.046*pressure,this.felt,n?.35:-.35,0,.002,ice?68:47)
           this.breath(at,.063,.126*pressure,3560+n*884,1510)
         }
-        if(a.flair>.44)f(.138,86,.053)
+        if(a.timed){f(.038,81,.117,-.25);f(.134,88,.108,.25)}
+        else if(a.flair>.44)f(.138,86,.053)
         break
       }
       case 'graze':this.breath(t,.21,.109,3500,640);break
       case 'lift':this.breath(t,.63,.28,430,3300,'bandpass',0,.103);break
       case 'boost':this.breath(t,.58,.21,305,1990,'bandpass',0,.095);this.tone(43,t,.53,.106,this.felt,0,0,.037,57);break
       case 'finish':
+        // A ripple of mitten claps moves up both stands. Leave the
+        // central channel open for the last notes of the delivery tune.
+        for(let k=0;k<29;k++){
+          const amp=.078+.067*Math.sin(.41*k)**2
+          const pan=(k%2?1:-1)*(.39+.361*Math.cos(k*1.6)**2)
+          const start=t+.063+k*.046+.081*Math.sin(k*1.717)
+          this.breath(start,.071,amp,1341+657*Math.cos(k*2.62),489,'bandpass',0,.003,1.17,pan)
+        }
         ;[62,66,69,74,78,81,86].forEach((n,i)=>f(i*.096,n,.17,(i-3)*.15))
         for(const n of [38,57,62,66,69])this.tone(n,t+.55,2.5,.098,this.reed,0,0,.15)
         this.breath(t+.48,1.25,.125,7100,2400,'highpass',0,.21);break
@@ -221,7 +307,10 @@ export class Score{
   }
   tick(a){
     if(!this.live||this.ctx.state!=='running')return
-    const t=this.ctx.currentTime,play=this.scene==='ride'
+    this.mixAt(a,this.ctx.currentTime)
+  }
+  mixAt(a,t){
+    const play=this.scene==='ride'
     if(this.scene==='pause'||this.pref.mute){this.due=t+.05;return}
     if(this.due<t-.15)this.due=t+.021
     const dt=60/(themes[this.level].tempo*(play?3:2.3))
@@ -230,10 +319,13 @@ export class Score{
         this.playBeat(this.step++,Math.max(t+.001,this.due),dt);this.due+=dt
       }
     }else this.due=t+.02
-    if(t-(this.lastWind||-1)<.045)return
+    const fx=this.pref.fx>0
+    if(fx&&play&&a?.phase==='go'&&!a.waiting)this.foley.touch(a,t+.005)
+    if(fx&&a?.phase==='festival')this.foley.finale(a,t+.005,this.pref.reduce)
+    if(t-(this.lastWind??-1)<.044)return
     this.lastWind=t
     const wet=play&&a?.phase==='go'&&!a.waiting,speed=wet?a.speed/29:0
-    const edge=wet&&!a.jump?speed*(.29+a.skid*.91):0
+    const edge=wet&&!a.jump?speed*(.29+(a.skid||0)*.91+.29*(a.coil||0)+.21*(a.braking||0)):0
     const ice=a?.terrain==='ice'
     const cross=clamp(((a?.crosswind||0)-(a?.side||0))/10,-1,1)
     const gust=clamp(a?.gust||0,0,1)
@@ -242,15 +334,17 @@ export class Score{
     const billow=wet?(a.fold||0):0
     const edgeNoise=edge*(.76+.24*load)
     const powder=a?.terrain==='powder'
+    const inside=wet&&Number.isFinite(a.s)?shelter(a.route?.level,a.s,a.x):0
+    this.gallery?.gain.setTargetAtTime(.64*inside,t,.055)
     const gains=[
-      wet?.034+relative*.146:.036,
+      wet?(.034+relative*.146)*(1-.56*inside):.036,
       edgeNoise*(ice?.112:.056),
       edgeNoise*(ice?.038:powder?.214:.136),
       relative*(.023+gust*.059+.071*billow)*(.94+.06*Math.cos(t*4.6)),
       relative*billow*.016,
       edgeNoise*(ice?.056:.038)*(.86+.14*Math.cos(t*29.3))
     ]
-    const freqs=[294+905*relative,ice?4250:powder?1810:2480,
+    const freqs=[294+905*relative*(1-.63*inside),ice?4250:powder?1810:2480,
       376+334*speed,487+relative*547+134*gust,2910+711*Math.sin(t*2.3),
       (ice?565:182)+101*speed+11*Math.cos(t*6)]
     const pan=[-.17*cross,.37*(a?.lean||0),-.33*(a?.lean||0),-.81*cross,.62*cross,.21*(a?.lean||0)]
@@ -262,7 +356,7 @@ export class Score{
       lane.pan?.pan.setTargetAtTime(pan[i],t,.129)
     }
     const boosting=wet&&a.boost>.38
-    if(boosting&&!this.was)this.hit('boost')
+    if(boosting&&!this.was)this.hit('boost',{},t+.003)
     this.was=boosting
   }
 }

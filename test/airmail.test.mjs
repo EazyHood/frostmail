@@ -32,3 +32,28 @@ test('Airmail is voluntary, round-trips through save and can be dropped partway'
   assert.equal(b.goal,b.nearest());assert.equal(b.airmail,false)
   assert.equal(b.next,2);assert.equal(b.stats.rosette,false)
 })
+
+test('A former save under the new chalet keeps its free approach and can finish the route',()=>{
+  // Positions from the previous valley at tick 3565 with cruise and
+  // airmail. Omit the middle of each line, retaining exact endpoints.
+  const save={v:1,goal:4,airmail:true,guided:true,clock:29.70833333333,
+    yaw:.3759181,loc:[-2391,2351],
+    legs:[{id:0,path:[[0,4420],[9,2515]],time:5.583},{id:1,path:[[9,2515],[-3720,3086]],time:22.683}],
+    ink:[[-3720,3086],[-2577,2453],[-2533,2440],[-2490,2427],[-2448,2412],[-2411,2384]]}
+  const recovered=new Roam(save,true,book)
+  const next=recovered.snapshot()
+  assert.deepEqual(next.legs,save.legs)
+  assert.deepEqual(next.ink,save.ink.slice(0,-2))
+  assert.deepEqual(next.loc,save.ink.at(-3))
+  assert.equal(next.clock,save.clock)
+  assert.equal(next.goal,4)
+  assert.equal(save.ink.length,6)
+  assert.ok(book.clear(recovered.x,recovered.z,1.6))
+  const a=new Roam(JSON.parse(JSON.stringify(next)),true,book)
+  assert.deepEqual(a.snapshot().loc,next.loc)
+  for(let i=0;i<240*120&&!a.completed;i++)a.step(1/120,{tuck:true,post:a.distance<25.9})
+  assert.deepEqual(a.legs.map(l=>l.id),AIRMAIL)
+  // A malformed trail must never use the last-free-point fallback.
+  const bad=new Roam({...save,ink:[...save.ink,[0,0]]},true,book)
+  assert.equal(bad.ink.length,1)
+})

@@ -1,5 +1,7 @@
+import {lesson,springKey} from './landing.mjs'
 import {brand,tools,btn,circle,go,local,toggle} from './ui.mjs'
 import {icon as I,printStamp} from './ink.mjs'
+import {ticket} from './nightshift.mjs'
 import {rosette} from './wax.mjs'
 import {stops,boots,station,routes,lake,rail,angle,wrap,gap} from './valley.mjs'
 import {timecode,random,clamp} from './route.mjs'
@@ -7,7 +9,9 @@ import {timecode,random,clamp} from './route.mjs'
 const words={
 en:{
  valley:'Open valley',name:'The Red Line',adventure:'Choose your route',start:'Ride the valley',resume:'Continue delivery',wander:'Explore the valley',
- trials:'Time trials',fly:'Cross your own trail to take flight.',story:'Six letters. One last train.\nDraw your route across the snow.',
+ trials:'Time trials',fly:'Cross your own trail to take flight.',story:'Seven letters. One last train.\nDraw your route across the snow.',
+ sunride:'Nine letters became a pair of wings.\nWhere will you fly tonight?',runway:'Pick up speed and choose Fly.',
+ homecoming:'The last train made it.\nFollow the stars under the aurora.',
  sent:'letters',finds:'golden letters',station:'Back to the station',free:'Free ride',lights:'Lights on',seal:'Deliver',close:'Next stop',now:'Deliver this letter',done:'Delivered',
  book:'Read the letters',ride:'Ride',auto:'Cruise',stopAuto:'Stop cruising',map:'Map',mapHint:'Choose any open envelope. The gold dots are lost letters.',
  pin:'Select this stop',home:'Main menu',rideAgain:'Start a new delivery',reset:'Return to last stop',
@@ -16,6 +20,7 @@ en:{
  controlT:'Steer with the arrows. Hold the orange button to ride. Tap Cruise to keep moving. Brake to stop.',
  help:'Ride up to any envelope. Press E or tap it within 26 m. Deliver six letters, then take the last one to the station.',
  weave:'Follow a red trail to speed up. Cross your own line at an angle to unfold the paper wing. The striped windsocks point downwind. Brake in the air to land sooner.',
+ look:'Look around',orbit:'Drag the scenery or move the right stick. Release to return. Hold V to look back. Steering stays with the sled.',
  weaveTitle:'Draw a loop to fly',steerHelp:'With steering assist on, hold the throttle to follow your chosen route. You still deliver each letter.',
  act:'↑ Ride · ← → Turn · ↓ Brake',actTouch:'Hold the orange arrow',second:'E delivers mail  ·  Q opens the map',alt:'Tap an envelope to deliver',to:'To',from:'From',
  loop:'Paper wing',knot:'Loop closed',gliding:'In flight',slip:'Trail boost',bump:'Turn to get clear',edge:'Turn back into the valley',returned:'Back at the last stop',
@@ -27,7 +32,9 @@ en:{
  },
 es:{
  valley:'Valle abierto',name:'El hilo rojo',adventure:'Elige el camino',start:'Recorrer el valle',resume:'Seguir el reparto',wander:'Explorar el valle',
- trials:'Contrarreloj',fly:'Cruza tu propio rastro para volar.',story:'Seis cartas. Un último tren.\nDibuja tu camino en la nieve.',
+ trials:'Contrarreloj',fly:'Cruza tu propio rastro para volar.',story:'Siete cartas. Un último tren.\nDibuja tu camino en la nieve.',
+ sunride:'Nueve cartas se volvieron alas.\n¿Adónde vuelas esta noche?',runway:'Toma velocidad y elige Volar.',
+ homecoming:'El tren llegó a tiempo.\nSigue las estrellas bajo la aurora.',
  sent:'cartas',finds:'cartas de oro',station:'Vuelve a la estación',free:'Paseo libre',lights:'Luces encendidas',seal:'Entregar',close:'Próxima parada',now:'Entregar esta carta',done:'Entregada',
  book:'Leer las cartas',ride:'Avanzar',auto:'Crucero',stopAuto:'Desactivar crucero',map:'Mapa',mapHint:'Elige un sobre. Los puntos dorados son cartas perdidas.',
  pin:'Elegir esta parada',home:'Menú principal',rideAgain:'Nuevo reparto',reset:'Volver a la última parada',
@@ -36,6 +43,7 @@ es:{
  controlT:'Gira con las flechas. Mantén pulsado el botón naranja para avanzar. Toca Crucero para mantener la marcha. Frena para detenerte.',
  help:'Elige cualquier sobre. Pulsa E o tócalo a menos de 26 m. Tras seis cartas, lleva la última a la estación.',
  weave:'Sigue el hilo rojo para acelerar. Crúzalo en ángulo para desplegar las alas de papel. Las mangas de rayas indican hacia dónde sopla el viento. Frena en el aire para aterrizar antes.',
+ look:'Mira a tu alrededor',orbit:'Arrastra el paisaje o mueve la palanca derecha. Suelta para volver. Mantén V para mirar atrás. El giro siempre sigue al trineo.',
  weaveTitle:'Traza un lazo para volar',steerHelp:'Con giro asistido, acelera para seguir la ruta elegida. Tú decides cuándo entregar la carta.',
  act:'↑ Avanza · ← → Gira · ↓ Frena',actTouch:'Mantén la flecha naranja',second:'E entrega  ·  Q abre el mapa',alt:'Toca el sobre para entregar',to:'Para',from:'De',
  loop:'Alas de papel',knot:'Lazo cerrado',gliding:'En vuelo',slip:'Impulso del hilo',bump:'Gira para salir',edge:'Vuelve al valle',returned:'Última parada',
@@ -107,14 +115,14 @@ function mapSheet(c,p,a,wide=true){
     </svg>${wide?(goldPins||show)+`<svg aria-hidden="true" class="overprint" viewBox="-368 -368 736 736"><g transform="${you(a)}"><g transform="scale(1.11)">${arrow}</g></g></svg>`:''}</div>`
 }
 export function title(c,p,a){
-  const v=prose(p),sent=a.next
+  const v=prose(p),sent=a.next,flying=a.completed&&a.found===boots.length
   const counting=sent?sent+'/7 '+v.sent:v.adventure
   const best=p.guide?a.stats.guidedBest:a.stats.best
   return `<section class="home wildFront">
-    <div class="header">${brand(c)}${tools(c,p)}</div>
+    <div class="header">${brand(c)}${ticket(c,p,a.stars)}${tools(c,p)}</div>
     <div class="principal">
      <div class="nameplate"><h1>Frostmail</h1><div class="underside"><i></i><i></i><i></i><i></i></div></div>
-     <p class="story">${v.story}</p>
+     <p class="story">${flying?v.sunride:a.completed?v.homecoming:v.story}</p>
      <div class="itinerary">
       <div class="selection">
         <div class="stampArt">${rosette()}</div>
@@ -126,7 +134,7 @@ export function title(c,p,a){
      <div class="minor">${toggle(c.assist,p.guide,'guide')}${btn('trials',v.trials,I('time')+v.trials,'bare')}</div>
     </div>
     <div class="footer">${best?I('time')+c.record+' '+timecode(best):''}</div>
-    <div class="progressNote">${I('pass')} ${v.fly}</div>
+    <div class="progressNote">${I('pass')} ${flying?v.runway:v.fly}</div>
   </section>`
 }
 export function foldback(html,p){
@@ -160,7 +168,9 @@ export function sheets(action,c,p,a){
   if(action==='guidebook')return [c.practice,`<div class="lessons"><div class="lesson">${I('pass')}<div><b>${v.ride}</b><p class="instructionKeys">${v.control}</p><p class="instructionTouch">${v.controlT}</p></div></div>
   <div class="lesson">${I('letter')}<div><b>${v.seal}</b><p>${v.help}</p></div></div>
   <div class="lesson">${I('up')}<div><b>${v.weaveTitle}</b><p>${v.weave}</p></div></div>
+  ${lesson(p)}
   <div class="lesson">${I('star')}<div><b>${v.treasure}</b><p>${v.note} ${v.ready}</p></div></div>
+  <div class="lesson">${I('camera')}<div><b>${v.look}</b><p>${v.orbit}</p></div></div>
   <div class="lesson">${I('go')}<div><b>${c.assist}</b><p>${v.steerHelp}</p></div></div>
   </div>${go('close',c.back,'back')}`]
 }
@@ -179,6 +189,7 @@ export function cockpit(c,p,a){
   <button type="button" id="postNow" data-act="postNow" aria-label="${v.now}" hidden>
    <span id="postLabel">${v.seal}</span><span class="sealFace"><i>${I('letter')}</i></span><kbd id="postHint">E</kbd>
   </button>
+  ${springKey(p)}
   <div class="pad padL">${pad('left','prev',c.left)}${pad('right','next',c.right)}</div>
   <div class="pad padR">${pad('brake','brake',c.brake)}${pad('boost','up',v.ride)}</div>
   <div class="cinematic" id="cinematic"><b>${v.bridge}</b>${btn('skipScene',c.next,I('next'),'circle')}</div>
@@ -192,7 +203,7 @@ export function bulletin(m,title,sub,a,duration=2.35){
   m.news.classList.add('appear')
   m.expire=a.at+duration
 }
-export function refresh(m,c,p,a,pad=false){
+export function refresh(m,c,p,a,pad=false,look=0){
   const v=prose(p),near=a.offering,stop=near!=null?stops[near]:a.destination
   const on=near!=null||a.canReach||a.takeoff
   m.cinematic.parentElement.classList.toggle('ending',a.phase==='festival')
@@ -218,7 +229,7 @@ export function refresh(m,c,p,a,pad=false){
   }
   m.location.textContent=a.completed?(a.gilded?v.crown:v.found+' '+(a.star+1)):stop?local(c,stop.name):v.free
   m.approach.textContent=stop?Math.round(gap(a,stop))+' m':''
-  m.turnTo.style.transform='rotate('+((stop?wrap(angle(a,stop)-a.yaw):0)-Math.PI/2)+'rad)'
+  m.turnTo.style.transform='rotate('+((stop?wrap(angle(a,stop)-a.yaw-look):0)-Math.PI/2)+'rad)'
   m.turnTo.style.color=on?'#75fadb':'#ffce69'
   m.cruise.querySelector('span').textContent=a.power?v.active:v.auto
   m.cruise.setAttribute('aria-pressed',String(a.power))

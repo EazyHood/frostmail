@@ -196,18 +196,6 @@ h3{font-size:32px}
 .drive.active{background:#ffbb53;color:#0c2a3b;transform:scale(.93);box-shadow:none}
 
 dialog{background:none;padding:6px;border:0;color:var(--ink);max-height:calc(100% - 26px);width:min(94vw,32.5em);max-width:94vw;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:20px;outline:0}
-dialog:has(#proof){width:min(94vw,48em)}
-#proof{width:100%;height:auto;aspect-ratio:16/9;border-radius:.36em;min-height:0;background:var(--ink);object-fit:contain;max-height:54vh;user-select:auto;-webkit-touch-callout:default}
-.framing{justify-content:center}
-.framing button{flex:1;padding:.72em .24em}
-#cameraNote{text-align:center;margin:0}
-@media(max-height:525px) and (min-aspect-ratio:14/10){
- dialog:has(#proof){width:min(95vw,66em)}
- dialog:has(#proof) .paper{display:grid;grid-template-columns:1.62fr minmax(16em,1fr);gap:.73em;align-items:center}
- dialog:has(#proof) .sheetTitle{grid-column:1/-1}
- dialog:has(#proof) .dialogroute{grid-column:2;margin:0}
- dialog:has(#proof) #proof{grid-column:1;grid-row:2/6}
-}
 dialog[open] .paper,.receipt .paper{animation:stamp .33s cubic-bezier(.21,.84,.36,1.08)}
 dialog::backdrop,.receipt{background:#081f32a6;backdrop-filter:blur(6px)}
 .paper{--wing-ink:#ffeabf;color:var(--ink);background-color:#fff6df;
@@ -301,14 +289,14 @@ kbd{display:inline-block;min-width:1.58em;border:1px solid #27495987;border-bott
  :root{--top:max(15px,2.45vh,env(safe-area-inset-top));--bottom:max(15px,2.2vh,env(safe-area-inset-bottom))}
  .header{top:var(--top)}
  .brand{font-size:clamp(13.5px,3.86vw,20px)}
- .home{background:linear-gradient(180deg,#102d46aa,transparent 37%,transparent 54%,#102d48d6 74%,#112e41 99%)}
+ .home{background:linear-gradient(180deg,#102d469e 0%,#192c477a 24%,transparent 40%,transparent 54%,#102d48d6 74%,#112e41 99%)}
  .tools{gap:6px}
  .circle{width:clamp(34px,9vw,42px);height:clamp(34px,9vw,42px);font-size:clamp(12px,3.7vw,16px)}
  .principal{inset:0;margin:0;width:100%;height:100%;transform:none;font-size:min(3.6vw,1.85vh);animation:slideUp .46s ease-out}
  .nameplate,.story,.itinerary,.minor,.launch,.indicators{position:absolute;left:50%;transform:translateX(-50%);margin:0}
  .nameplate{transform-origin:center;transform:translateX(-50%) rotate(-4deg);top:calc(7.1% + var(--top));font-size:.83em}
  .nameplate h1{font-size:7.18em}
- .story{top:calc(7.1% + var(--top) + 6.45em);font-size:1.03em;width:92%;text-align:center;line-height:1.35;font-weight:700}
+ .story{top:calc(7.1% + var(--top) + 6.45em);font-size:1.03em;width:92%;text-align:center;line-height:1.35;font-weight:700;text-shadow:0 1px 4px #0b1e35,0 0 12px #0b2541ac}
  .progressNote{display:none}
  .footer{display:none}
  .progressNote{display:flex;left:50%;right:auto;transform:translateX(-50%);top:calc(7.1% + var(--top) + min(3.6vw,1.85vh)*10.24);bottom:auto;font-size:min(3.13vw,1.53vh);width:max-content;font-weight:500}
@@ -387,7 +375,7 @@ kbd{display:inline-block;min-width:1.58em;border:1px solid #27495987;border-bott
  .postage .stampArt{width:5.3em}
 }
 .reduce *{animation-duration:.001ms!important;transition-duration:.001ms!important;animation-iteration-count:1!important}
-.reduce .toast.show{opacity:1}
+.reduce .hud .toast.show{animation:none!important;opacity:1;transform:translate(-50%,-50%)}
 .reduce .impact.show:after{display:none}
 .reduce .counter.pop{animation:none!important}
 @media(prefers-reduced-motion:reduce){.postal{animation:none}}

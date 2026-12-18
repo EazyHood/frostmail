@@ -2,7 +2,9 @@
 // forward = (sin yaw, -cos yaw), right = (cos yaw, sin yaw).
 // Read forces at the fixed tick. Rendering consumes this state without
 // feeding camera motion or frame time back into the sled.
-import {clamp,curve,lerp,ramp} from './route.mjs'
+import {clamp,lerp,ramp} from './route.mjs'
+import {edging,straighten,resetCut} from './carving.mjs'
+import {resetPress} from './press.mjs'
 
 export const gravity=9.81
 export const material={
@@ -33,6 +35,7 @@ export function windAt(x,z,t,height=0,out={}){
 }
 
 export function resetRig(a){
+  resetPress(a);resetCut(a)
   a.breeze=windAt(0,0,0)
   Object.assign(a,{steering:0,turnRate:0,bodySpin:0,braking:0,axial:0,sideLoad:0,
     crosswind:0,tailwind:0,pressure:0,windUp:0,gust:0,drift:0,idleWind:0,
@@ -100,8 +103,10 @@ export function carve(a,dt,input,auto,slope,camber,fast){
   const {thrust,steer,brake}=input
   const snow=material[a.terrain],air=a.jump>.01
   const v=a.speed,slide=a.side
+  edging(a,dt,steer,brake)
   a.steering=follow(a.steering,steer,auto?25:Math.abs(steer)>Math.abs(a.steering)?12:17,dt)
   a.braking=follow(a.braking,brake?1:0,brake?14:10,dt)
+  const edge=1+.16*a.coil+.225*a.caught+.18*a.bite+.25*a.carved
   const bite=clamp(a.support,.62,1.15)
   const movingRate=auto?2.15:air?(a.glider?1.13:.72):snow.turn*(1+.17*a.braking)*bite
   const rate=lerp(2.73,movingRate*(1-.26*ramp(v,6,32)),ramp(v,2,6))
@@ -112,9 +117,11 @@ export function carve(a,dt,input,auto,slope,camber,fast){
   let lateral=slide*cs-v*sn
   const normal=gravity/Math.sqrt(1+slope*slope+camber*camber)
   const airspeed=forward-a.tailwind
-  const grip=auto?23:snow.edge*(1+.28*a.braking)*bite
+  const grip=auto?23:snow.edge*(1+.28*a.braking)*bite*edge
+  const guiding=auto&&!a.course&&air
   const sideForce=air?(a.crosswind-lateral)*(a.glider?.62:.13)+a.turnRate*v*(a.glider?.76:.32)
-    :signedLimit(-lateral*grip,normal*(auto?4.3:snow.cut)*bite)-normal*camber+.023*a.crosswind
+      +(guiding?signedLimit(-lateral*3.8,13):0)
+    :signedLimit(-lateral*grip,normal*(auto?4.3:snow.cut*edge)*bite)-normal*camber+.023*a.crosswind
   const push=fast?14.1:10.77
   const cruise=fast?35.4:snow.power
   let drive=thrust?push*Math.max(0,1-(v/cruise)**2):0
@@ -124,7 +131,7 @@ export function carve(a,dt,input,auto,slope,camber,fast){
   }else{
     const resist=snow.rolling*normal+snow.drag*forward*forward
     const aero=.00215*sq(airspeed)*(1-.3*a.tuck)
-    drive-=normal*slope+resist+aero+snow.brake*a.braking
+    drive-=normal*slope+resist+aero+snow.brake*a.braking*(1-.19*a.bite-.72*a.carved)+.85*a.coil
     // More snow piles against the outside blade as the slip angle grows.
     drive-=Math.abs(lateral)*(a.terrain==='powder'?.38:.085)
   }
@@ -133,6 +140,7 @@ export function carve(a,dt,input,auto,slope,camber,fast){
   forward=Math.max(0,forward+drive*dt)
   lateral+=sideForce*dt
   if(!air&&v<3)lateral*=Math.exp(-12*dt)
+  if(a.carved>0)[forward,lateral]=straighten(forward,lateral,a.carved,dt)
   const slipLimit=(air?.62:.66)*forward
   a.side=signedLimit(lateral,slipLimit)
   a.speed=clamp(forward,0,40)

@@ -1,5 +1,7 @@
 // Original wayfinding icons and three souvenir stamps.
 const paths={
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+  sled:'<path d="M2 13c0 4 2.8 6 6 6h14M5 12h14m-9 0-2 7m11 0-3-7M6 11l4-5h7l2 5M13 6v5" stroke-width="1.8"/><path d="M10 6c-3-5 3-4 3 0 2-5 6-4 4 0" stroke-width="1.5"/>',
   close:'<path d="M6 6l12 12m0-12L6 18"/>',
   prev:'<path d="M15 5l-7 7 7 7"/>',
   next:'<path d="M9 5l7 7-7 7"/>',

@@ -29,6 +29,13 @@ export function add(parent,obj,x=0,y=0,z=0){
   return obj
 }
 export const group=(parent,...p)=>add(parent,new T.Group(),...p)
+// Mark roofs and elevated crossings by their extent along a mountain
+// route. A paused photo needs only the groups within the camera boom.
+export function overhead(parent,from,to,...pos){
+  const roof=group(parent,...pos)
+  roof.userData.span=[from,to]
+  return roof
+}
 export function mesh(parent,geo,color,x=0,y=0,z=0,type='paint'){
   const a=new T.Mesh(geo,mat(color,type))
   a.castShadow=a.receiveShadow=type!=='light'

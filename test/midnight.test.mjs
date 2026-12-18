@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {copy} from '../src/ui.mjs'
+import {title,prose} from '../src/atlas.mjs'
 import assert from 'node:assert/strict'
 import {Roam,bag} from '../src/weave.mjs'
 import {Valley,stops,gap,angle,START,boots,point} from '../src/valley.mjs'
@@ -63,5 +65,25 @@ test('Corrupt coordinates cannot silently coerce into a valid save',()=>{
     assert.equal(bag(data).legs.length,0)
     data.loc=loc
     assert.equal(new Roam(data,false,world).next,0)
+  }
+})
+
+test('the title distinguishes lost letters from lantern stars, waits for the station and keeps Sunwings on a saved ride',()=>{
+  const data=ride().snapshot()
+  const all=boots.map(b=>b.id)
+  for(const lang of ['en','es']){
+    const p={lang},c=copy(lang),v=prose(p)
+    function front(data,stars=9){
+      const {legs,found,stats}=bag(data)
+      return title(c,p,{next:legs.length,completed:legs.length===stops.length,found:found.size,stats,stars})
+    }
+    const some=front({...data,found:[...all.slice(0,-1),1,1,'8',-4,72]})
+    assert.ok(some.includes(v.homecoming))
+    assert.ok(!some.includes(v.runway))
+    const delivered=front({...data,found:all},0)
+    assert.ok(delivered.includes(v.sunride)&&delivered.includes(v.runway))
+    assert.ok(!delivered.includes(v.homecoming))
+    assert.ok(front({...data,found:all,legs:[]}).includes(v.story))
+    assert.equal(bag({v:2,found:all}).found.size,0)
   }
 })

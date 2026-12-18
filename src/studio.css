@@ -1,0 +1,54 @@
+/* The viewfinder keeps native controls next to the frame, never over it. */
+dialog:has(.finder){width:min(96vw,77em);max-height:calc(100dvh - 14px);padding:5px 6px 9px}
+dialog:has(.finder) .paper{display:grid;grid-template-columns:minmax(0,1fr) minmax(19em,28%);gap:1em 1.45em;
+  align-items:center;padding:1.6em 1.6em 1.8em}
+dialog:has(.finder) .sheetTitle{grid-column:1/-1}
+.finder{position:relative;display:grid;gap:.62em;align-self:center}
+#proof[hidden],#printCopy[hidden]{display:none}
+#printCopy{touch-action:auto;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default}
+#proof{cursor:grab;touch-action:none}
+#proof,#printCopy{display:block;width:100%;height:auto;aspect-ratio:16/9;min-width:0;background:#071c2b;
+ border-radius:.22em;box-shadow:0 0 0 4px #fffdf3,0 .18em .66em #5a3e2033}
+#proof:active{cursor:grabbing}
+.finder .crop{position:absolute;width:1em;top:.7em;bottom:2.75em;border-block:2px solid #fffcecbb;pointer-events:none}
+.finder .left{left:.7em;border-left:2px solid #fffcecbb}
+.finder .right{right:.7em;border-right:2px solid #fffcecbb}
+.filmCaption{font-size:.9em;line-height:1.1;color:var(--sea);text-align:center}
+.expose{align-self:center;gap:.85em;display:grid;min-width:0}
+.framing{justify-content:stretch;padding:.21em}
+.framing button{flex:1;padding:.76em .29em;min-width:0;font-size:.88em}
+.frameHelp{color:#304e54;font-size:.88em;margin:0;text-align:center}
+.dials{border-block:1px solid #153b4f38;padding-block:.52em}
+.dials label{display:grid;grid-template-columns:6.8em 1fr 3.5em;gap:.32em;font-size:.93em;align-items:center}
+.dials output{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:.94em}
+.dials input{height:2.49em;width:100%;margin:0;min-width:0;touch-action:pan-y}
+.filmActions{display:flex;align-items:center;gap:.83em}
+.expose .filmActions .primary{flex-grow:1;font-size:clamp(1.13em,1.6vw,1.37em);white-space:nowrap}
+.expose .bare{color:var(--sea);padding:0 .22em;font-size:.88em}
+#cameraNote{text-align:center;font-size:.8em;margin:0;line-height:1.34}
+@media(max-width:860px) and (min-height:551px),(max-width:635px){
+  dialog:has(.finder){width:min(95vw,39em)}
+  dialog:has(.finder) .paper{grid-template-columns:minmax(0,1fr);gap:.93em;padding:1.2em 1.06em 1.5em}
+  .expose{gap:.61em}
+  .dials label{font-size:.97em}
+}
+@media(max-height:551px) and (min-width:636px){
+  dialog:has(.finder){font-size:clamp(12px,3.39vh,15px)}
+  dialog:has(.finder) .paper{padding:1em;grid-template-columns:minmax(0,1fr) 22em;gap:.35em 1em}
+  dialog:has(.finder) .sheetTitle h2{font-size:1.8em}
+  .finder{width:min(100%,117vh);justify-self:center}
+  .expose{gap:.3em}
+  .dials{padding-block:.18em}
+  .dials input{height:2.12em}
+  .frameHelp{display:none}
+  .framing button{padding-block:.58em}
+}
+@media(max-width:420px) or (max-height:705px) and (max-width:860px){
+  dialog:has(.finder) .sheetTitle h2{font-size:1.88em}
+  .expose{gap:.36em}
+  .framing button{font-size:.86em}
+  .dials{padding-block:.32em}
+  .dials input{height:2.31em}
+  .frameHelp{font-size:.86em}
+  .dials label{font-size:.92em}
+}

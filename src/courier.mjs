@@ -1,16 +1,18 @@
 import * as T from 'three'
 import {group,bake,box,oval,rod,pipe,hoop,patch,palette as p,TAU,shadow,light} from './craft.mjs'
-import {lerp,clamp} from './route.mjs'
+import {lerp,clamp,curve,ramp} from './route.mjs'
+import {RiderRig,grip} from './rig.mjs'
+import {prepareKit} from './tailor.mjs'
+import {bentRail} from './bendrail.mjs'
+import {lightFigure} from './livery.mjs'
+import {finishHead} from './goggles.mjs'
 
 function buildSled(){
   const sled=group()
   for(const sign of [-1,1]){
     const x=sign*.359
     // Bent ash runners, waxed steel soles and a wrapped bronze bow.
-    const runner=[[x,.1,1.08],[x,.066,.81],[x,.058,-.79],[x,.135,-1.135],[x,.30,-1.31],[x,.48,-1.235],[x,.50,-1.08],[x,.40,-.83]]
-    pipe(sled,0x693621,runner,.068,30,8)
-    pipe(sled,0xe9a051,runner.map(([u,v,w])=>[u,v+.035,w]),.041,30,7)
-    pipe(sled,0x335364,runner.slice(0,5).map(([u,v,w])=>[u,v-.042,w]),.029,24,6)
+    bentRail(sled,x)
     for(const z of [-.75,.01,.69]){
       rod(sled,0x60382b,[x,.1,z+.065],[x,.346,z],.043,.052)
       box(sled,0xe3b056,x,.238,z+.022,.105,.061,.112,.01)
@@ -18,8 +20,33 @@ function buildSled(){
     box(sled,p.red,x,.36,-.016,.11,.10,1.84,.04)
     box(sled,p.berry,x,.123,1.01,.128,.094,.16,.029)
     for(let i=0;i<4;i++)box(sled,p.sun,x,.419,.32+i*.1,.083,.03,.046,.009)
-    rod(sled,p.oak,[x,.48,-1.16],[x*.86,.65,-.7],.042)
-    rod(sled,p.navy,[x*.86,.65,-.7],[x*.90,.66,-.48],.052)
+    const hand=grip(sign),h=hand.y,hx=hand.x
+    pipe(sled,p.oak,[[x,.475,-1.171],[x,.528,-1.03],[hx,h-.026,-.778],[hx,h,-.7]],.043,13,12)
+    rod(sled,p.navy,[hx,h,-.742],[hx,h,-.437],.049,.049,14)
+    for(const z of [-.739,-.438]){
+      rod(sled,0x633822,[hx,h,z-.021],[hx,h,z+.021],.055,.055,14)
+      rod(sled,0xeeb561,[hx,h,z-.013],[hx,h,z+.013],.057,.057,14)
+    }
+    for(const z of [.69,.01,-.75]){
+      oval(sled,0x4c3023,x+sign*.05,.36,z,.019,.034,.034)
+      oval(sled,0xdfb45c,x+sign*.067,.36,z,.007,.022,.022)
+    }
+    rod(sled,0x643720,[x,.492,-1.165],[x,.509,-1.068],.074,.074,16)
+    rod(sled,0x804225,[x,.509,-1.092],[x,.516,-1.056],.079,.077,16)
+    rod(sled,0xeaa45c,[x,.511,-1.087],[x,.515,-1.068],.082,.081,16)
+    // The hinge pin sits below the forearm. A folded paper sail feeds
+    // through the two guides on the outside of the sled.
+    const pin=sign*.526
+    for(const z of [-.217,.219]){
+      rod(sled,0x3a4144,[x,.36,z],[pin,.553,z],.028,.034)
+      rod(sled,0xd89236,[pin,.559,z-.034],[pin,.559,z+.034],.052,.052,12)
+    }
+    rod(sled,0x773722,[pin,.558,-.265],[pin,.558,.266],.033)
+    box(sled,p.milk,pin,.555,.019,.067,.082,.327,.011)
+    box(sled,p.red,pin,.556,.044,.073,.09,.065,.01)
+    // A dark spring and a brass cap beneath the bowed seat.
+    pipe(sled,0x334556,[[x,.234,.675],[x,.169,.394],[x,.203,.021],[x,.166,-.297],[x,.237,-.71]],.021,17,6)
+    rod(sled,0xdaa351,[x,.126,.87],[x,.348,.74],.026)
   }
   for(let i=-2;i<3;i++)box(sled,i%2?0xb26030:0xd18942,.139*i,.337,0,.127,.07,1.77,.021)
   rod(sled,p.oak,[-.365,.39,-.84],[.365,.39,-.84],.043)
@@ -33,7 +60,19 @@ function buildSled(){
     box(sled,0x593328,x,.595,.736,.057,.378,.38,.015)
     box(sled,p.milk,x,.655,.929,.078,.078,.021,.01)
   }
-  envelope(sled,0,.579,.919,.326)
+  for(const x of [-.249,.249]){
+    box(sled,0x51261c,x,.657,.942,.049,.048,.014,.004)
+    box(sled,0xd69141,x,.67,.95,.011,.047,.01,.003)
+    for(let i=0;i<3;i++)box(sled,0xfac486,x,.474+.04*i,.932,.007,.019,.008)
+  }
+  box(sled,0x753b28,0,.578,.913,.372,.228,.014,.017)
+  envelope(sled,0,.579,.926,.326)
+  for(const s of [-1,1]){
+    box(sled,p.ink,s*.356,.502,.847,.056,.18,.137,.021)
+    box(sled,0xefa53d,s*.369,.542,.868,.032,.048,.078,.009)
+    rod(sled,p.red,[s*.359,.108,1.079],[s*.359,.125,1.124],.049)
+    rod(sled,0xff7853,[s*.359,.125,1.125],[s*.359,.13,1.132],.034,.034,10,'light')
+  }
   bake(sled)
   return sled
 }
@@ -50,47 +89,13 @@ export function envelope(g,x,y,z,w){
 function buildHead(torso){
   const head=group(torso,0,.596,-.018)
   oval(head,p.navy,0,.152,-.035,.318,.346,.308)
-  oval(head,0xc9764b,0,.072,-.163,.239,.224,.182)
   // Thermal mask, soft ear pads and amber snow visor.
-  oval(head,p.trim,0,.017,-.194,.242,.151,.186)
-  oval(head,p.navy,0,.019,-.226,.224,.121,.174)
-  for(let j=-1;j<2;j++)box(head,0x4d7880,.056*j,.029,-.399+Math.abs(j)*.01,.021,.060,.012,.008)
-  oval(head,0xc7341f,0,.244,.008,.358,.338,.368,'lacquer')
-  oval(head,p.coral,0,.317,-.006,.348,.271,.351,'lacquer')
-  box(head,p.red,0,.329,-.21,.687,.092,.445,.045,'lacquer').rotation.x=-.04
-  // A cream stripe runs over the helmet.
-  for(let s of [-1,1]){
-    const pts=[]
-    for(let j=0;j<=16;j++){
-      const t=j/16*Math.PI
-      pts.push([s*.046,.293+.282*Math.sin(t),-.007+.354*Math.cos(t)])
-    }
-    pipe(head,p.milk,pts,.023,28,6)
-    oval(head,p.navy,s*.318,.126,.006,.075,.153,.126)
-    oval(head,p.berry,s*.357,.133,.018,.067,.125,.107)
-    oval(head,p.milk,s*.417,.142,.015,.016,.061,.057)
-    box(head,p.ink,s*.318,.216,-.124,.059,.083,.33,.023)
-    box(head,p.sun,s*.345,.216,-.079,.025,.089,.045,.009)
-  }
-  oval(head,p.ink,0,.189,-.26,.331,.162,.142)
-  oval(head,0xf9ce84,0,.195,-.276,.322,.146,.136)
-  oval(head,0x462834,0,.194,-.291,.314,.137,.132,'glass')
-  oval(head,0xb35128,0,.173,-.308,.30,.112,.119,'glass')
-  oval(head,0xf18e2f,0,.14,-.321,.267,.075,.103,'glass')
-  for(const i of [-1,1]){
-    box(head,0xffe8b8,i*.14,.232,-.409,.095,.021,.015,.007,'light').rotation.z=i*.14-.24
-    box(head,0xffb03e,i*.212,.22,-.39,.025,.017,.016,.007,'light').rotation.z=-.21
-  }
-  box(head,p.ink,0,.235,.348,.27,.089,.047,.021)
-  for(const s of [-1,1]){
-    for(let j=0;j<3;j++){
-      const z=.082*j-.04,y=.438-.016*j
-      box(head,0x91272b,.291*s,y,z,.024,.017,.044,.008).rotation.z=-s*.38
-    }
-    oval(head,p.ink,s*.365,.216,-.081,.012,.014,.014)
-  }
-  for(let i=-1;i<2;i++)box(head,0xf2bc50,i*.054,.236,.375,.029,.035,.012,.006)
-  bake(head)
+  const chin=new T.Mesh(new T.SphereGeometry(1,44,28),new T.MeshLambertMaterial({color:p.navy}))
+  chin.position.set(0,.028,-.218)
+  chin.scale.set(.236,.131,.183)
+  head.add(chin)
+  for(let j=-1;j<2;j++)box(head,0x4d7880,.056*j,.035,-.402+Math.abs(j)*.006,.021,.060,.012,.008)
+  finishHead(head)
   return head
 }
 function buildBody(frame){
@@ -109,54 +114,43 @@ function buildBody(frame){
     box(body,p.sun,s*.208,.413,-.236,.082,.071,.071,.016)
   }
   // Waxed-canvas messenger satchel, folded letters and side thermos.
-  box(body,0x7d3e25,0,.334,.305,.573,.463,.237,.079)
-  box(body,0xb76627,0,.351,.361,.571,.43,.215,.075)
-  box(body,0xf0a22d,0,.464,.382,.604,.209,.204,.068)
-  box(body,0x7d3e25,0,.427,.486,.111,.199,.043,.016)
-  box(body,0xffda74,0,.384,.514,.13,.072,.026,.007)
-  for(let s of [-1,1])box(body,p.milk,s*.196,.26,.47,.052,.104,.031,.009)
-  rod(body,0x208188,[.309,.21,.30],[.309,.517,.30],.058)
-  rod(body,p.milk,[.309,.515,.30],[.309,.58,.30],.051)
-  for(let i=0;i<2;i++)box(body,0xffefd2,-.116+i*.125,.619,.30,.186,.155,.038,.01).rotation.z=.23-i*.28
+  const bag=group(torso,0,.522,.276)
+  const canvas=group(bag,0,-.522,-.276)
+  box(canvas,0x7d3e25,0,.334,.305,.573,.463,.237,.079)
+  box(canvas,0xb76627,0,.351,.361,.571,.43,.215,.075)
+  box(canvas,0xf0a22d,0,.464,.382,.604,.209,.204,.068)
+  box(canvas,0x7d3e25,0,.427,.486,.111,.199,.043,.016)
+  box(canvas,0xffda74,0,.384,.514,.13,.072,.026,.007)
+  for(let s of [-1,1])box(canvas,p.milk,s*.196,.26,.47,.052,.104,.031,.009)
+  rod(canvas,0x208188,[.309,.21,.30],[.309,.517,.30],.058)
+  rod(canvas,p.milk,[.309,.515,.30],[.309,.58,.30],.051)
+  for(let i=0;i<2;i++)box(canvas,0xffefd2,-.116+i*.125,.619,.30,.186,.155,.038,.01).rotation.z=.23-i*.28
+  // A rolled seam, a gusset on each side, saddle stitching and buckle.
+  pipe(canvas,0x733725,[[-.273,.328,.457],[-.238,.19,.47],[0,.164,.468],[.238,.19,.47],[.273,.328,.457]],.009,22,6)
+  for(const s of [-1,1]){
+    box(canvas,0x70301c,s*.19,.264,.47,.075,.165,.026,.013)
+    box(canvas,0xd78032,s*.19,.274,.488,.055,.151,.024,.008)
+    box(canvas,0xffcf70,s*.19,.283,.503,.062,.043,.014,.008)
+    box(canvas,0x4f291b,s*.19,.283,.511,.041,.024,.009,.003)
+    box(canvas,0xf7b558,s*.19,.29,.517,.008,.024,.009)
+    for(let i=0;i<6;i++)box(canvas,0xfee1a3,s*(.087+i*.029),.404,.483,.014,.006,.007)
+  }
+  box(canvas,0x603224,0,.384,.529,.091,.037,.009,.004)
+  box(canvas,p.sun,0,.396,.537,.014,.045,.008)
+  pipe(canvas,0x7b3024,[[.278,.269,.38],[.341,.254,.364],[.37,.251,.30],[.318,.249,.237],[.282,.256,.231]],.018,13)
+  rod(canvas,0x774027,[.309,.577,.3],[.309,.594,.3],.048)
+  for(let s of [-1,1])rod(canvas,0xba492c,[s*.084,.583,.326],[s*.018,.62,.327],.007)
+  bake(bag)
   oval(body,p.berry,0,.58,-.005,.355,.135,.353)
   oval(body,p.scarf,0,.636,-.029,.368,.124,.365)
   oval(body,p.red,-.208,.643,.271,.134,.142,.13)
   bake(body)
   const head=buildHead(torso)
-  return {torso,head}
-}
-function legs(frame){
-  const legs=group(frame)
-  for(const s of [-1,1]){
-    const x=s*.218
-    rod(legs,p.navy,[x,.562,.059],[x*1.12,.703,-.36],.159,.134,12)
-    oval(legs,p.navy,x*1.12,.69,-.372,.142,.151,.142)
-    rod(legs,p.ink,[x*1.12,.671,-.37],[x,.485,-.69],.121,.098,12)
-    box(legs,0x462d26,x,.477,-.715,.229,.218,.41,.075).rotation.x=-.15
-    box(legs,p.ink,x,.387,-.717,.233,.071,.43,.026)
-    for(let i=0;i<2;i++)box(legs,p.sun,x,.561,-.702-.095*i,.2,.033,.043,.018)
-  }
-  bake(legs)
-}
-function arm(torso,s){
-  const shoulder=group(torso,s*.282,.482,-.052)
-  rod(shoulder,p.coat,[0,0,0],[s*.121,-.205,-.185],.131,.114,12)
-  oval(shoulder,0x248698,.02*s,0,-.014,.146,.143,.146)
-  oval(shoulder,p.coat,s*.121,-.205,-.185,.116,.115,.118)
-  rod(shoulder,p.coat,[s*.121,-.204,-.18],[s*.066,-.232,-.404],.116,.09,12)
-  rod(shoulder,p.milk,[s*.115,-.208,-.247],[s*.102,-.217,-.294],.118,.114,12)
-  oval(shoulder,p.navy,s*.064,-.232,-.444,.107,.095,.127)
-  oval(shoulder,p.navy,s*.009,-.179,-.441,.054,.058,.079)
-  if(s===-1){
-    oval(shoulder,p.sun,-.148,.004,-.026,.023,.079,.079)
-    const badge=envelope(shoulder,-.172,.004,-.026,.116)
-    badge.rotation.y=-Math.PI*.5
-  }
-  bake(shoulder)
-  return shoulder
+  return {torso,head,bag}
 }
 function scarf(torso){
-  const g=new T.BufferGeometry(),pos=new Float32Array(45*3*3),idx=[],colors=[]
+  const fringe=9,body=45*3
+  const g=new T.BufferGeometry(),pos=new Float32Array((body+fringe*6)*3),idx=[],colors=[]
   let color=new T.Color()
   for(let i=0;i<45;i++){
     for(let j=0;j<=2;j++){
@@ -166,6 +160,12 @@ function scarf(torso){
     if(i>0)for(let k=0;k<2;k++){
       const n=i*3+k;idx.push(n-3,n,n-2,n-2,n,n+1)
     }
+  }
+  for(let k=0;k<fringe;k++){
+    const o=body+k*6
+    idx.push(o,o+2,o+1,o+1,o+2,o+3,o+2,o+4,o+3,o+3,o+4,o+5)
+    const hue=color.setHex(k%4===1?p.milk:k%2?p.berry:p.scarf)
+    for(let i=0;i<6;i++)colors.push(hue.r,hue.g,hue.b)
   }
   g.setIndex(idx)
   const pts=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage)
@@ -180,7 +180,7 @@ function scarf(torso){
   const prev=line.map(q=>q.clone()),delta=new T.Vector3()
   const bendVec=new T.Vector3(),tangent=new T.Vector3(),ax=new T.Vector3()
   const aim=new T.Vector3(),base=new T.Vector3(),force=new T.Vector3(),unlean=new T.Quaternion()
-  let last=-1
+  let last=-1,debt=0
   const push=(clock,flow,bank,cross,air,dt)=>{
     const w=clamp(flow,0,1.32)
     const damp=Math.exp(-dt*(5.4+w*3.6)),step2=dt*dt
@@ -220,13 +220,41 @@ function scarf(torso){
       line[j].copy(line[j-1]).add(delta)
     }
   }
-  return (clock,flow,bank,cross=0,air=0)=>{
+  // Indoors the scarf falls over the left corner of the leather mail
+  // case. Only the free links past the lid follow the turntable.
+  let resting
+  function drape(clock,turn){
+    if(!resting){
+      const path=new T.CatmullRomCurve3([
+        [-.237,.643,.29],[-.364,.605,.382],[-.36,.319,.581],[-.31,.123,.722],
+        [-.254,.106,.853],[-.266,.035,.983],[-.261,-.179,1.073],[-.201,-.565,1.118]
+      ].map(q=>new T.Vector3(...q)))
+      resting=path.getSpacedPoints(count)
+    }
+    for(let i=1;i<=count;i++){
+      const loose=ramp(i/count,.59,1)
+      const use=delta.subVectors(resting[i],resting[i-1])
+      use.x+=loose*(.0025*Math.sin(2.87*clock-i*.153)-.022*turn)
+      use.z+=loose*.004*Math.sin(2.09*clock-i*.132)
+      line[i].copy(line[i-1]).addScaledVector(use,step/use.length())
+    }
+  }
+  return (clock,flow,bank,cross=0,air=0,turn=null)=>{
     unlean.copy(torso.quaternion).invert()
-    const elapsed=last<0||last>clock||clock-last>.32?.34:clock-last
-    const times=Math.min(42,Math.ceil(elapsed*120))
-    if(times>0){
-      const dt=elapsed/times
-      for(let k=0;k<times;k++)push(clock-elapsed+k*dt,flow,bank,cross,air,dt)
+    // Preserve the velocity stored in the difference between the last two
+    // link positions. A short render frame is not a smaller physics step.
+    const dt=1/120
+    if(turn!==null){drape(clock,turn);debt=0}
+    else if(last<0||last>clock||clock-last>.32){
+      for(let j=0;j<line.length;j++){
+        line[j].set(-.237-.023*j,.643-.011*j,.29+.065*j)
+        prev[j].copy(line[j])
+      }
+      debt=41*dt
+    }else debt+=clock-last
+    while(debt>=dt-1e-10){
+      push(clock-debt,flow,bank,cross,air,dt)
+      debt-=dt
     }
     last=clock
     for(let i=0;i<=44;i++){
@@ -234,7 +262,8 @@ function scarf(torso){
       const aa=line[seg],bb=line[Math.min(count,seg+1)]
       base.lerpVectors(aa,bb,(i%2)*.5)
       tangent.subVectors(bb,line[Math.max(0,seg-1)]).normalize()
-      const twist=.6+.56*Math.sin(7.4*u-clock*(3.6+2.9*flow))+.21*bank
+      const twist=turn===null?.6+.56*Math.sin(7.4*u-clock*(3.6+2.9*flow))+.21*bank:
+        .195+.227*Math.sin(u*8.3)+.18*u*Math.sin(2.39*clock-u)
       aim.set(Math.cos(twist),Math.sin(twist),0)
       ax.copy(aim).addScaledVector(tangent,-tangent.dot(aim)).normalize()
       for(let j=-1;j<=1;j++){
@@ -242,91 +271,133 @@ function scarf(torso){
         pts.setXYZ(i*3+j+1,base.x+ax.x*f,base.y+ax.y*f+(j===0?.018:0),base.z+ax.z*f)
       }
     }
+    // The little woven tails separate in the slipstream, in the same draw
+    // call as the ribbon. Each one is sewn to the moving last link.
+    for(let k=0;k<fringe;k++){
+      const side=(k+.5)*2/fringe-1
+      const length=.074+.053*(.5+.5*Math.sin(k*8.72))
+      const flick=turn===null?Math.sin(clock*(8.2+flow*5.6)+k*.82):.13*Math.sin(clock*2.65+k*.37)
+      for(let j=0;j<3;j++){
+        const u=j*.5,h=u*length
+        const y=(.018*(1-Math.abs(side)))+u*u*(.033*flick-.024)
+        for(let b=0;b<2;b++){
+          const w=side*(.084+.021*u)+(b-.5)*(.015-.006*u)
+          pts.setXYZ(body+k*6+2*j+b,base.x+tangent.x*h+ax.x*w,
+            base.y+tangent.y*h+ax.y*w+y,base.z+tangent.z*h+ax.z*w+flick*.011*u)
+        }
+      }
+    }
     pts.needsUpdate=true;g.computeVertexNormals()
   }
 }
-// A soft, cool bounce from the snow fills the shadows. Only the figure
-// gets the warm grazing light, to keep the silhouette clear at speed.
-function lightFigure(root){
-  const paints=new Map()
-  root.traverse(mesh=>{
-    const shared=mesh.material
-    if(!mesh.isMesh||!shared||(!shared.isMeshLambertMaterial&&!shared.isMeshPhongMaterial))return
-    if(!paints.has(shared)){
-      const m=shared.clone()
-      m.onBeforeCompile=program=>{
-        program.fragmentShader=program.fragmentShader.replace('#include <opaque_fragment>',`
-          float edge=1.0-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-          float facing=clamp(dot(normal,normalize(vec3(.54,.67,-.55)))*.85+.35,0.,1.);
-          vec3 sunset=mix(vec3(.16,.36,.48),vec3(1.,.62,.32),facing);
-          float fibre=.4*pow(edge,2.9)*(.53+.47*facing);
-          outgoingLight+=diffuseColor.rgb*vec3(.19,.22,.24)+fibre*sunset;
-          #include <opaque_fragment>`)
-      }
-      m.customProgramCacheKey=()=> 'frostmail-parka-v2'
-      paints.set(shared,m)
-    }
-    mesh.material=paints.get(shared)
-  })
-}
-export class Courier{
+export class Carrier{
   constructor(parent){
     this.root=group(parent)
     this.pivot=group(this.root)
     this.sled=buildSled();this.pivot.add(this.sled)
-    legs(this.pivot)
-    const {torso,head}=buildBody(this.pivot)
-    this.body=torso;this.head=head
-    this.arms=[arm(torso,-1),arm(torso,1)]
+    const {torso,head,bag}=buildBody(this.pivot)
+    this.body=torso;this.head=head;this.bag=bag
+    const lens=head.children.find(item=>item.userData.finish==='shield')
+    const sky=parent?.userData.sky
+    if(sky&&lens){
+      const u=lens.material.uniforms
+      u.lightAxis=sky.sun;u.dusk=sky.night;u.hour=sky.clock
+    }
+    this.rig=new RiderRig(this.pivot)
     this.ribbon=scarf(torso)
-    lightFigure(this.pivot)
-    this.shadow=shadow(parent,1.86,3.4,.5)
-    this.tail=light(this.pivot,0,.53,.965,.48,0xff722d,.12)
+    lightFigure(this.pivot,this.sled,this.bag)
+    this.dye=0
   }
-  pose(a,t,present=false,reduced=false){
-    const energy=present?.14:Math.min(1,a.speed/21)
-    const bank=present?Math.sin(t*1.7)*.034:a.lean
-    const hop=Math.sin(Math.PI*a.flight)
-    const motion=reduced?.43:1
-    const load=present?0:(a.compression??0)*motion
-    const pitch=present?0:(a.headLag??0)*motion
-    const rock=present?0:(a.seatRoll??0)*motion
+  wear(id){
+    if(!Number.isInteger(id)||id<0||id>3||id===this.dye)return
+    this.kit??=prepareKit(this.pivot,this.sled)
+    this.kit(id);this.dye=id
+  }
+  pose(a,t,present=false,reduced=false,toss=null){
+    const rest=+present
+    const energy=lerp(Math.min(1,a.speed/21),.14,rest)
+    const bank=lerp(a.lean,Math.sin(t*1.7)*.034,rest)
+    const hop=Math.sin(Math.PI*(a.flight||0))
+    const motion=reduced?.36:1
+    const load=present?0:(a.compression||0)*motion
+    const pitch=present?0:(a.headLag||0)*motion
+    const rock=present?0:(a.seatRoll||0)*motion
     const brake=present?0:a.braking||0
     const slip=present?0:a.drift||0
-    const landing=present?0:(a.contact??0)
-    const ready=present?0:a.jump>0?clamp((-a.vy-1.5)*.096,0,1)*clamp(1-a.jump/5,0,1):0
+    const steer=present?0:a.steering||0
+    const tuck=present?0:a.tuck||0
+    const ready=present?0:a.jump>0?clamp((-(a.vy??0)-1.5)*.119,0,1)*curve(1-a.jump/4):0
+    const edging=a.bite||0,exit=a.carved||0
     const glide=a.fold||0
-    const sway=.014*Math.sin(2.43*t)*(1-energy)*motion
-    const lean=bank*(.68+.32*energy)
-    // Keep the blades seated on the snow. The rider, head and satchel
-    // absorb the impact before the sled straightens up.
-    this.pivot.rotation.z=lerp(-lean*.044,-lean*.24,hop)+rock*.24
-    this.pivot.rotation.y=hop*a.spin*.61-slip*.07
-    this.pivot.rotation.x=(.104*hop-.046*Math.sin(a.flight*TAU))*(1-glide)-load*.131
-    this.body.rotation.z=-.41*lean+rock+.11*slip
-    this.body.rotation.x=-.119-.131*energy-.25*a.tuck+.116*hop+.137*brake-1.2*load-.13*ready+pitch
-    this.body.position.y=.565-.78*load-.067*a.tuck-.047*ready+sway
-    this.body.position.x=.096*lean-.043*slip
-    this.head.rotation.x=.057+.131*energy+.11*a.tuck+.78*pitch-.079*brake+Math.sin(t*2.31)*.026*motion
-    this.head.rotation.y=present?.255+.12*Math.sin(t*.81):-lean*.38-.162*(a.steering||0)+slip*.22
-    this.head.rotation.z=lean*.14-.87*rock
-    for(let i=0;i<2;i++){
-      const arm=this.arms[i],d=i*2-1
-      const outside=Math.max(0,-lean*d)
-      const elbow=.17*outside+.25*brake+.43*glide+.17*ready
-      arm.rotation.x=-.181*energy+.196*lean*d-.35*hop+.173*brake+load
-      arm.rotation.z=d*(.11+.13*lean*d+.73*hop+elbow+.105*landing)
-      arm.rotation.y=-.17*d+.17*lean+.064*slip
+    const press=present?0:a.coil||0
+    const launch=present?0:a.extension||0
+    // A quick salute when the menu has been idle for a few seconds, then
+    // an occasional glance at the handle straps. Fade out during the start.
+    const loop=t%18.17
+    const greet=reduced?0:rest*ramp(loop,3.91,4.52)*(1-ramp(loop,5.75,6.27))
+    const glance=reduced?0:rest*ramp(loop,10.03,10.72)*(1-ramp(loop,11.59,12.12))
+    const smile=Math.max(a.wave||0,greet)
+    const nod=((a.wiggle||0)+Math.sin((loop-4.44)*11.07)*greet)*motion
+    const turn=toss?.turn||0
+    const breath=Math.sin(2.32*t)*motion*(1-energy)
+    const lean=bank*(.65+.35*energy)
+    const brace=clamp(.63*press+.35*tuck+.48*ready+3.9*load,0,1)
+    const gaze=clamp(steer*.55+lean*.67-slip*.4,-1,1)
+    const bump=present?0:(a.bumpSpeed||0)*motion
+    // The boots and palms stay on the sled. Steering first turns the
+    // helmet, then the shoulders, hips and the ends of the scarf.
+    this.pivot.rotation.z=lerp(-lean*.024,-lean*.225,hop)+rock*.12
+    this.pivot.rotation.y=hop*(a.spin||0)*.58-slip*.07
+    this.pivot.rotation.x=(.121*hop-.046*Math.sin((a.flight||0)*TAU))*(1-glide)-load*.088
+    this.body.rotation.set(
+      clamp(-.146-.129*energy-.172*tuck-.216*press+.112*hop+.116*brake-.91*load-.089*ready+pitch+.092*launch+.012*breath,-.76,-.067),
+      -.205*lean-.072*gaze+.066*slip+.042*smile+.38*turn,
+      -.293*lean+.64*rock+.043*slip,'YXZ')
+    this.body.position.y=clamp(.582-.62*load-.025*tuck-.036*press-.019*ready+.069*launch+.032*hop+.009*breath,.512,.697)
+    this.body.rotation.z-=.09*lean*edging
+    this.body.position.x=.073*lean-.028*slip+.023*lean*edging
+    this.body.position.z=.085-.028*press-.014*brake-.026*launch-.031*lean*lean
+    this.head.rotation.x=-.71*this.body.rotation.x+.052*energy+.69*pitch-.079*brake+.021*breath-smile*(.092+nod*.04)
+    this.head.rotation.x+=.056*greet-.194*glance
+    this.head.rotation.y=lerp(-gaze*.43+smile*(a.victorySide?-.36*a.victorySide:a.x>0?.32:-.32),
+      .29+.127*Math.sin(t*.83)*motion+.192*greet-.33*glance,rest)
+    this.head.rotation.z=lean*(.172+.08*edging)-.72*rock-.085*greet+.091*glance
+    if(toss){
+      this.head.rotation.y-=.35*toss.side*toss.weight+.35*turn
+      this.head.rotation.x+=.145*toss.snap*toss.weight
     }
-    if(a.wave){
-      this.arms[1].rotation.x+=a.wave*1.67
-      this.arms[1].rotation.z+=a.wave*(-.49+.24*a.wiggle)
-      this.arms[1].rotation.y-=a.wave*.31
-      this.head.rotation.y+=a.wave*(a.x>0?.25:-.25)
-      this.head.rotation.x-=a.wave*(.084+a.wiggle*.035)
+    // The satchel hangs by two straps. Its inertia trails the wearer's
+    // motion instead of following the torso as a rigid extension.
+    this.bag.rotation.set(clamp(.37*pitch-.32*load-.018*bump-.045*hop,-.145,.086),
+      -.049*slip+.031*lean,clamp(.78*rock+.111*lean,-.18,.18))
+    this.bag.position.y=.522+clamp(.132*load+.010*bump,-.019,.037)
+    this.rig.pose(this.body,lean,brace,glide,brake,smile,nod,toss,rest>.5||a.victorySide<0)
+    if(this.tail)this.tail.material.opacity=.105+.73*a.boost+.21*press
+    if(this.blades)for(let i=0;i<2;i++){
+      const u=this.blades[i]
+      const on=a.edgeReady||exit>.05
+      u.visible=on&&a.jump<.04
+      if(u.visible){
+        const outer=a.arcSide!==i*2-1?1:.66
+        const glow=outer*(a.edgeReady?1:exit)
+        u.material.opacity=glow
+        u.scale.setScalar(.57+.93*glow)
+      }
     }
-    this.tail.material.opacity=.12+.74*a.boost
-    const air=present?.2:clamp((a.pressure||a.speed)/23,0,1.23)
-    this.ribbon(t*(reduced?.46:1),air,lean,(a.crosswind||0)-(a.side||0),(a.windUp||0)-(a.vy||0)*.46)
+    const air=lerp(clamp((a.pressure||a.speed)/23,0,1.23),.26+.063*Math.sin(t*1.28),rest)
+    this.ribbon(t*(reduced?.46:1),air,lean,(a.crosswind||0)-(a.side||0),(a.windUp||0)-(a.vy||0)*.46,a.turntable??null)
+  }
+}
+export class Courier extends Carrier{
+  constructor(parent){
+    super(parent)
+    this.shadow=shadow(parent,1.86,3.4,.5)
+    this.tail=light(this.pivot,0,.53,.981,.435,0xff722d,.12)
+    this.blades=[-1,1].map(s=>{
+      const point=light(this.pivot,s*.36,.148,1.144,1,0x7fffd3,.85)
+      point.material.color.multiplyScalar(3.5)
+      point.visible=false
+      return point
+    })
   }
 }

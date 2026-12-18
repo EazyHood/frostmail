@@ -1,15 +1,16 @@
 // Three ribbons share one batch: twin runner imprints on the snow, the
 // moving air above the ridges and the two vortices shed by a deployed wing.
 import * as T from 'three'
-import {ground,gap,lake} from './valley.mjs'
+import {baseHeight,foot} from './spray.mjs'
+import {ground,lake} from './valley.mjs'
 import {ramp,clamp,random} from './route.mjs'
 import {C,TAU} from './craft.mjs'
 import {windAt} from './runners.mjs'
 
 const ivory=C(0xfff2cd),frost=C(0xcefbff),mist=C(0xeefaff),blue=C(0x6085aa),ice=C(0x96dff8)
 const glitter=C(0xffd36a),tilt=C(0x6ecce0)
-function strips(scene){
-  const cap=3152,geometry=new T.BufferGeometry()
+export function strips(scene,cap=5248){
+  const geometry=new T.BufferGeometry()
   const pos=new T.BufferAttribute(new Float32Array(cap*3),3).setUsage(T.DynamicDrawUsage)
   const dye=new T.BufferAttribute(new Float32Array(cap*4),4).setUsage(T.DynamicDrawUsage)
   const index=new T.BufferAttribute(new Uint16Array(cap*3),1).setUsage(T.DynamicDrawUsage)
@@ -39,10 +40,75 @@ function strips(scene){
     }
   }}
 }
+// Deposit the channel from the blade first and a little shoulder of
+// kicked-up snow outside it. Track breaks follow takeoff and recovery,
+// so an old carve can remain in the distance across a jump.
+export class Ruts{
+  constructor(route=null){
+    this.route=route
+    this.clear()
+  }
+  clear(){
+    this.cuts=[]
+    this.id=0
+    this.last=null
+  }
+  cut(a,t){
+    const last=this.cuts.at(-1)
+    if(a.jump>.03||a.ramp>.36||a.phase==='recover'||a.phase==='ready'){
+      if(last&&last.id===this.id)this.id++
+      return
+    }
+    const [x,z,dir]=foot(a,this.route)
+    if(last&&last.id===this.id){
+      const step=(x-last.x)**2+(z-last.z)**2
+      if(step<.112)return
+      if(step>12)this.id++
+    }
+    const r=Math.cos(dir),s=Math.sin(dir)
+    const hard=a.terrain==='ice',loose=a.terrain==='powder'
+    const load=clamp(.21*a.coil+.23*a.impact+.25*a.skid,0,.58)
+    const width=hard?.021+.04*load:(loose?.082:.044)+.122*load
+    const record={t,x,z,id:this.id,ice:hard,clean:a.caught>.14||a.carved>.21,
+      depth:.4+load+(loose?.14:0),lanes:[]}
+    for(let k of [-1,1]){
+      const xx=x+r*.359*k-s*.56,zz=z+s*.359*k+r*.56
+      const h=baseHeight(this.route,xx,zz,hard)+(this.route?.023:.044)
+      const dx=k*r*width,dz=k*s*width
+      const dy=(baseHeight(this.route,xx+dx,zz+dz,hard)-baseHeight(this.route,xx-dx,zz-dz,hard))*.5
+      record.lanes.push({x:xx,z:zz,h,dx,dy,dz})
+    }
+    this.cuts.push(record)
+    if(this.cuts.length>182)this.cuts.shift()
+  }
+  draw(sheet,a,t){
+    this.cut(a,t)
+    for(let lane=0;lane<2;lane++)for(let lip=0;lip<2;lip++){
+      sheet.break()
+      let prev=-1
+      for(const b of this.cuts){
+        if(prev!==b.id)sheet.break()
+        prev=b.id
+        const q=b.lanes[lane]
+        const alpha=(1-ramp(t-b.t,3.5,8.5))*b.depth
+        if(alpha<.003)continue
+        const edge=b.clean?glitter:b.ice?frost:mist
+        if(lip){
+          sheet.edge(q.x+1.56*q.dx,q.h+1.56*q.dy+.005,q.z+1.56*q.dz,
+            .56*q.dy,.56*q.dx,.56*q.dz,edge,alpha*.88,edge,0)
+        }else{
+          sheet.edge(q.x,q.h,q.z,q.dy,q.dx,q.dz,b.ice?ice:blue,alpha*.61,
+            b.ice?frost:b.clean?glitter:blue,alpha)
+        }
+      }
+    }
+  }
+}
 export class Draft{
   constructor(scene){
     const rng=random(40812)
     this.sheet=strips(scene)
+    this.ruts=new Ruts()
     this.banks=Array.from({length:25},()=>({
       phase:rng(),frequency:.26+rng()*.23,swirl:rng()*TAU,run:10+rng()*27,
       wide:rng()*40-20,high:.24+rng()*.55,w:{}
@@ -55,49 +121,17 @@ export class Draft{
     this.clear()
   }
   clear(){
-    this.cuts=[];this.trails=[];this.puffs=[]
-    this.last=null;this.accumulated=0;this.trackId=0
+    this.ruts.clear();this.trails=[]
+    this.last=null
     this.airX=0;this.airZ=0
     for(const field of [this.banks,this.crossings])for(const cell of field)cell.tick=null
-  }
-  cut(a,t){
-    const last=this.cuts.at(-1)
-    if(a.jump>.055||a.ramp>.25){
-      if(last&&!last.break){last.break=true;this.trackId++}
-      return
-    }
-    if(last&&gap(a,last)<.47&&!last.break)return
-    const r=Math.cos(a.yaw),s=Math.sin(a.yaw)
-    const width=a.terrain==='ice'?.034:.067+a.skid*.079
-    const record={t,x:a.x,z:a.z,id:this.trackId,ice:a.terrain==='ice',
-      depth:.32+.32*a.skid+(a.terrain==='powder'?.14:0)+.19*a.impact,lanes:[]}
-    for(let k of [-1,1]){
-      const x=a.x+r*.359*k-s*.6,z=a.z+s*.359*k+r*.6
-      const h=ground(x,z)+.069
-      const dx=r*width,dz=s*width
-      const dy=(ground(x+dx,z+dz)-ground(x-dx,z-dz))*.5
-      record.lanes.push({x,z,h,dx,dy,dz})
-    }
-    this.cuts.push(record)
-    if(this.cuts.length>184)this.cuts.shift()
   }
   draw(a,t,dt,reduce,paint){
     const sheet=this.sheet
     sheet.open()
     if(this.last!==a||a.rewind>.62||this.time>t)this.clear()
     this.time=t;this.last=a
-    this.cut(a,t)
-    for(let lane=0;lane<2;lane++){
-      let prev=-1
-      for(const b of this.cuts){
-        if(prev!==b.id)sheet.break()
-        prev=b.id
-        const q=b.lanes[lane]
-        const alpha=(1-ramp(t-b.t,4,10))*b.depth
-        if(alpha<.003)continue
-        sheet.edge(q.x,q.h,q.z,q.dy,q.dx,q.dz,b.ice?ice:blue,alpha,b.ice?frost:mist,alpha*.68)
-      }
-    }
+    this.ruts.draw(sheet,a,t)
     this.airX+=dt*a.breeze.x
     this.airZ+=dt*a.breeze.z
     if(!reduce){

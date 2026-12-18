@@ -1,3 +1,4 @@
+import {lesson,springKey} from './landing.mjs'
 import {icon as I,wing,printStamp} from './ink.mjs'
 import {COUNT,timecode,badge,makeRoute} from './route.mjs'
 const markup={
@@ -8,7 +9,7 @@ const markup={
     resume:'Resume',pause:'Pause',paused:'On a break',again:'Ride again',home:'Route map',cancel:'Close',
     finish:'Mail delivered',sweep:'All 12 delivered',time:'Your time',gold:'Gold',stamp:'Stamps',mark:'On target',
     landing:'Landings',points:'Points',full:'Full screen',exit:'Exit full screen',audio:'Sound',fx:'Effects',score:'Music',
-    snapshot:'Photo mode',print:'Save photo',angles:['Trail','Side','Portrait','High'],noPhoto:'This device could not export the photo.',capture:'1600 × 900 · JPEG · Saved on this device only.',
+    snapshot:'Photo mode',print:'Save photo',angles:['Trail','Side','Portrait','High'],noPhoto:'This device could not export the photo.',capture:'1920 × 1080 · JPEG · Saved on this device only.',
     ghost:'Best clean run',pace:'Best',trail:'After a penalty-free run, race its ghost on the same route and steering mode. A minus sign means you’re ahead.',motion:'Reduce motion',quality:'Graphics',fps:['Auto','High','Light'],controller:'Gamepad',controls:'Controls',
     subtitle:'Run the red gates',how:'Press E or tap the envelope in the last 68 m, then pass between the flags. Stamp in the green zone for 180 extra points.',
     goal:'The sled accelerates downhill. Follow the gold stamps and use your brakes before the bend.',
@@ -40,7 +41,7 @@ const markup={
     resume:'Continuar',pause:'Pausa',paused:'En pausa',again:'Otra vuelta',home:'Ver rutas',cancel:'Cerrar',
     finish:'Correo entregado',sweep:'12 cartas entregadas',time:'Tu tiempo',gold:'Oro',stamp:'Sellos',mark:'Al centro',
     landing:'Aterrizajes',points:'Puntos',full:'Pantalla completa',exit:'Salir de pantalla completa',audio:'Sonido',fx:'Efectos',score:'Música',
-    snapshot:'Modo foto',print:'Guardar foto',angles:['Pista','Lado','Retrato','Aérea'],noPhoto:'El dispositivo no pudo guardar la foto.',capture:'1600 × 900 · JPEG · Solo se guarda en este dispositivo.',
+    snapshot:'Modo foto',print:'Guardar foto',angles:['Pista','Lado','Retrato','Aérea'],noPhoto:'El dispositivo no pudo guardar la foto.',capture:'1920 × 1080 · JPEG · Solo se guarda en este dispositivo.',
     ghost:'Mejor bajada limpia',pace:'Récord',trail:'Tras una bajada sin penalizaciones, podrás competir contra tu fantasma en esa ruta y modo de giro. El signo menos indica que vas por delante.',motion:'Reducir movimiento',quality:'Gráficos',fps:['Auto','Altos','Bajos'],controller:'Mando',controls:'Controles',
     subtitle:'Cruza las banderas rojas',how:'Pulsa E o toca el sobre en los últimos 68 m y cruza entre las banderas. El sello en la zona verde suma 180 puntos.',
     goal:'El trineo acelera cuesta abajo. Sigue los sellos dorados y frena antes de la curva.',
@@ -75,8 +76,8 @@ export const toggle=(name,value,act,alt=name)=>`<button class="toggle" type="but
 const mode=p=>p.guide?'guided':'standard'
 export const brand=c=>`<div class="brand">${wing}<span>${c.studio}</span></div>`
 export function tools(c,p){
- const m=p.mute
- return `<div class="tools">${btn('lang',c.language,p.lang==='es'?'EN':'ES','circle lang')}${circle(m?c.unmute:c.mute,'sound',m?'off':'on')}${circle(c.settings,'settings')}</div>`
+ const m=p.mute,w=local(c,['Workshop','Taller'])
+ return `<div class="tools">${btn('shed',w,I('sled')+'<span>'+w+'</span>','shedTab')}${btn('lang',c.language,p.lang==='es'?'EN':'ES','circle lang')}${circle(m?c.unmute:c.mute,'sound',m?'off':'on')}${circle(c.settings,'settings')}</div>`
 }
 const personalize=(p,r)=>p.times[mode(p)][r.level]
 const scoreline=(c,t)=>t?`${c.record} ${timecode(t)}`:''
@@ -112,7 +113,7 @@ export function home(c,p,r){
 }
 export function help(c,p){
   const k=(ic,head,detail)=>`<div class="lesson">${I(ic)}<div><b>${head}</b><p>${detail}</p></div></div>`
-  return `<div class="lessons">${k('letter',c.subtitle,c.how)}${k('snow',c.gameGuide,c.grip)}${k('up',c.hold,c.jump)}</div>
+  return `<div class="lessons">${k('letter',c.subtitle,c.how)}${k('snow',c.gameGuide,c.grip)}${k('up',c.hold,c.jump)}${lesson(p)}</div>
     <div class="bindings"><b><kbd>E</kbd> ${c.pressSeal}</b><b><kbd>←</kbd> <kbd>→</kbd> ${c.steer}</b><b><kbd>↑</kbd> ${c.boost}</b><b><kbd>↓</kbd> ${c.brake}</b><b><kbd>Esc</kbd> ${c.pause}</b></div>
     <p class="fine">${c.tap}</p><p class="fine">${c.padHelp}</p>
     <p class="fine">${c.respawn} ${c.auto}</p>
@@ -127,16 +128,9 @@ export function paused(c,p,r){
    ${btn('settings',c.settings,I('settings')+c.settings,'rowbtn')}
    ${btn('home',c.home,I('pass')+c.home,'rowbtn')}`
 }
-export function postcard(c,a,k){
- return `<div class="dialogroute">${local(c,a.route.title)} <span>${Math.floor(a.s)} m</span></div>
-   <img alt="${c.angles[k]} · ${local(c,a.route.title)}" id="proof" draggable="false" width="1600" height="900">
-   <div class="seg framing">${c.angles.map((title,i)=>btn('cam'+i,title,title,i===k?'selected':'')).join('')}</div>
-   <div class="fine" id="cameraNote">${c.capture}</div>
-   ${go('print',c.print,'camera')}`
-}
-export function settings(c,p,saved,fullscreen){
+export function settings(c,p,saved,fullscreen,canAssist=true){
  const slider=(key,title)=>`<label class="option range"><b>${title}</b><input type="range" min="0" max="100" value="${p[key]}" data-change="${key}"><output>${p[key]}</output></label>`
- const r=[['guide',c.assist],['ghost',c.ghost],['reduce',c.motion]]
+ const r=[['guide',c.assist],['ghost',c.ghost],['reduce',c.motion]].slice(canAssist?0:1)
  return `<div class="option"><b>${c.audio}</b>${toggle(p.mute?c.off:c.on,!p.mute,'sound',c.audio)}</div>
   ${slider('music',c.score)}${slider('fx',c.fx)}
   <div class="option"><b>${c.quality}</b><div class="seg">${c.fps.map((n,i)=>btn('quality'+i,n,n,p.quality===i?'selected':'')).join('')}</div></div>
@@ -196,6 +190,7 @@ export function hud(c,p,r){
    <button type="button" id="postNow" data-act="postNow" aria-label="${c.sealKey}" hidden>
      <span id="postLabel"></span><span class="sealFace"><i class="letterMark">${I('letter')}</i><i class="doneMark" hidden>${I('done')}</i></span><kbd id="postHint">E</kbd>
    </button>
+   ${springKey(p)}
    <div class="pad padL">${touch('left','prev',c.left)}${touch('right','next',c.right)}</div>
    <div class="pad padR">${touch('brake','brake',c.brake)}${touch('boost','up',c.boost)}</div>
    <div class="counter" id="count"></div>

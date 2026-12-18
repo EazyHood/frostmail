@@ -1,120 +1,25 @@
 import * as T from 'three'
+import {Pools,lantern} from './hearth.mjs'
 import {windAt} from './runners.mjs'
-import {TAU,group,instances,box,bake,rod,patch,v,oval,light,pipe,hoop,C,palette as p} from './craft.mjs'
-import {ground,stops,boots,station,gap,vents} from './valley.mjs'
-import {random,curve,ramp,lerp} from './route.mjs'
+import {group,instances,box,bake,rod,patch,v,oval,light,pipe,hoop,C,palette as p,shadow} from './craft.mjs'
+import {houseSite,ground,stops,boots,station,gap,vents} from './valley.mjs'
+import {random,curve,ramp,lerp,clamp} from './route.mjs'
+import {birds} from './bullfinches.mjs'
+import {stoop} from './stoop.mjs'
 import {cabin,postLamp} from './post.mjs'
 import {envelope} from './courier.mjs'
-import {blades,tower} from './landmarks.mjs'
+import {arrivalAt} from './letter.mjs'
+import {shore} from './shore.mjs'
+import {remoteVillage} from './parish.mjs'
+import {tower} from './bellhouse.mjs'
+import {cloudCamp,envelopeBalloon} from './aerostat.mjs'
+import {kiln} from './oven.mjs'
+import {beacon} from './north.mjs'
+import {ferry} from './ferry.mjs'
+import {axle} from './rotor.mjs'
+import {blades} from './mill.mjs'
 
 const warm=0xffbc5d
-function balloon(parent,color){
-  const basket=group(parent)
-  for(let i=0;i<7;i++){
-    const y=.36*i
-    rod(basket,i%2?0xc16b32:0xb4622c,[0,y,0],[0,y+.37,0],1.44+.105*i,1.48+.11*i,12)
-  }
-  for(let j=0;j<4;j++){
-    const g=group(basket);g.rotation.y=TAU*.25*j
-    box(g,p.rope,0,1,1.806,.21,2.95,.23)
-    rod(g,0x6c3827,[0,2.31,1.86],[0,9,4.88],.078)
-    oval(g,0xf9d970,1.065,1.52,1.912,.43,.77,.38)
-    oval(g,p.red,0,2.34,1.81,.16,.16,.16)
-  }
-  rod(basket,p.navy,[0,3,0],[0,3.6,0],1.1,1.19,16)
-  oval(basket,warm,0,4.1,0,.69,1.21,.66,'light')
-  const shapes=[[2.41,6.66],[2.55,7],[3.9,8],[6.3,10.5],[7.6,13.2],[8,16],[7.69,18.78],[6.77,21.0],[5.35,22.85],[3.54,24.16],[1.86,24.85],[.02,25.22]]
-  const pos=[],co=[],ids=[]
-  const red=C(color),cream=C(0xfff0b9),yellow=C(0xfcad47)
-  for(let k=0;k<16;k++){
-    const dye=k%2?red:cream
-    for(let i=1;i<shapes.length;i++)for(let j=0;j<5;j++){
-      const add=(row,column)=>{
-        const ang=(k+column/5)*TAU/16,bulge=Math.sin(Math.PI*column/5)
-        const [radius,y]=shapes[row],r=radius*(1+.041*bulge)
-        pos.push(r*Math.sin(ang),y,r*Math.cos(ang))
-        let c=(i===2||i===7?yellow:dye).clone().multiplyScalar(.76+.24*bulge)
-        co.push(c.r,c.g,c.b)
-      }
-      let u=pos.length/3
-      add(i-1,j);add(i-1,j+1);add(i,j+1);add(i,j)
-      ids.push(u,u+1,u+2,u,u+2,u+3)
-    }
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(co,3));g.setIndex(ids);g.computeVertexNormals()
-  basket.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})))
-  rod(basket,p.red,[0,25,0],[0,25.44,0],1.48,1.35,16)
-  bake(basket)
-  light(basket,0,4.5,0,6,0xffb736,.5)
-  return basket
-}
-function ferry(parent){
-  const root=group(parent),g=group(root)
-  box(g,p.berry,0,1.12,0,4.52,2.4,9.7,.85)
-  box(g,p.navy,0,1.96,0,4.62,.63,9.85,.24)
-  box(g,p.milk,0,2.41,0,4.64,.39,9.82,.19)
-  box(g,p.red,0,3.92,-.58,3.7,2.7,4.6,.238)
-  box(g,0x17354c,0,4.04,-.58,3.89,1.57,4.67,.08)
-  box(g,p.navy,0,5.23,-.58,4.31,.26,5.21,.134)
-  box(g,p.snow,0,5.44,-.58,4.35,.24,5.27,.128)
-  for(let i=-1;i<2;i++){
-    for(let k of [-1,1]){
-      box(g,warm,i*1.13,4.08,-.58+k*2.35,.91,1.29,.07,.04,'light')
-      box(g,warm,k*1.96,4.08,-.58+i*1.35,.07,1.30,1.12,.03,'light')
-      const ring=hoop(g,p.red,k*2.28,2.36,i*2.9,.57,.182)
-      ring.rotation.y=Math.PI/2
-    }
-  }
-  rod(g,p.navy,[0,5.3,-.62],[0,9.02,-.62],.13)
-  patch(g,p.red,[[0,9,-.62],[2.55,8.68,-.62],[0,8.24,-.62]],[0,1,2,2,1,0])
-  bake(g)
-  return (on,t)=>{root.rotation.z=on?.04*Math.sin(1.63*t):-.05;root.position.y=on?.15+.15*Math.cos(t*1.63):0}
-}
-function kiln(parent){
-  const g=group(parent)
-  rod(g,0x7b4134,[0,-1.5,0],[0,4.7,0],3.19,3.1,15)
-  oval(g,0xd06841,0,4.18,0,3.18,2.68,3.18)
-  oval(g,p.snow,0,4.65,0,3.26,2.44,3.21)
-  rod(g,0x974a39,[0,5,0],[0,11,0],.97,.73,10)
-  for(let i=0;i<4;i++)rod(g,p.milk,[0,7+i,0],[0,7.4+i,0],.93-.035*i,.90-.03*i,10)
-  rod(g,p.ink,[0,10.78,0],[0,11.45,0],1,.99,12)
-  oval(g,p.ink,0,1.02,2.88,1.82,1.88,.47)
-  oval(g,0xf76e33,0,1.13,3,1.36,1.47,.46,'light')
-  box(g,p.navy,0,.32,3.54,3.63,.67,1.825)
-  // Copper croissant on a weather vane
-  rod(g,p.ink,[0,11.3,0],[0,13.5,0],.081)
-  for(let j=-4;j<=4;j++){
-    const t=Math.abs(j)/4,w=1.06-.78*t
-    oval(g,j%2?0xdf7523:0xffb13f,j*.666,13.34+1.4*t*t,0,w*.93,w,w).rotation.z=j*.18
-  }
-  bake(g)
-  const glow=light(parent,0,1.78,3.92,7.7,0xff7a29)
-  return (on,t)=>{glow.material.opacity=on?.74+.18*Math.sin(6.3*t):.07}
-}
-function beacon(parent){
-  const g=group(parent)
-  rod(g,p.milk,[0,-2,0],[0,18,0],3.41,1.77,16)
-  for(let j=0;j<4;j++){
-    const y=.8+4.4*j,r=3.31-.083*y
-    rod(g,p.red,[0,y,0],[0,y+2,0],r,r-.16,16)
-  }
-  rod(g,p.navy,[0,17.64,0],[0,18.43,0],2.79,2.79,16)
-  rod(g,0xffd282,[0,18.47,0],[0,21.38,0],1.93,1.97,16,'light')
-  for(let j=0;j<10;j++){
-    let x=2.01*Math.sin(j*.2*Math.PI),z=2.01*Math.cos(j*.2*Math.PI)
-    rod(g,p.navy,[x,18.44,z],[x,21.39,z],.145)
-  }
-  rod(g,p.red,[0,21.24,0],[0,24.6,0],2.76,.24,12)
-  rod(g,p.snow,[0,21.65,0],[0,24.95,0],2.72,.12,12)
-  bake(g)
-  const glow=light(parent,0,19.64,2.1,15,0x8affd8)
-  let beam=new T.Mesh(new T.CylinderGeometry(15,.46,101,20,1,true),new T.MeshBasicMaterial({color:0xfff3bb,side:T.DoubleSide,opacity:.081,blending:T.AdditiveBlending,depthWrite:false,transparent:true}))
-  const spin=group(parent,0,19.81,0);spin.add(beam)
-  beam.position.set(0,3.75,50.35);beam.rotation.x=Math.PI/2-.075
-  return (on,t)=>{spin.visible=on;spin.rotation.y=t*.62;glow.material.opacity=on?.81+.2*Math.cos(t*3.9):.07}
-}
 function semaphore(parent){
   const g=group(parent)
   for(let sign of [-1,1]){
@@ -125,33 +30,44 @@ function semaphore(parent){
     }
   }
   box(g,p.navy,0,10.23,0,2.53,5.63,1.46,.33)
-  for(const [i,co] of [p.red,warm,0x49efa5].entries()){
-    rod(g,co,[0,11.86-i*1.64,.71],[0,11.86-i*1.64,.91],.65,.595,19,'light')
-  }
+  const lamps=[p.red,warm,0x49efa5].map((col,i)=>{
+    const y=11.86-i*1.64
+    rod(g,0x142331,[0,y,.705],[0,y,.985],.691,.655,22)
+    rod(g,[0x681b1b,0x69461b,0x245650][i],[0,y,.963],[0,y,1.067],.573,.56,22)
+    box(g,p.navy,0,y+.656,1.089,1.43,.099,.849,.043)
+    box(g,p.milk,0,y+.722,1.03,1.467,.069,.802,.031)
+    const lens=group(parent,0,y,1.079)
+    rod(lens,col,[0,0,-.042],[0,0,.036],.571,.552,24,'light')
+    light(lens,0,0,.227,5.78,col)
+    return lens
+  })
   box(g,p.snow,0,13.09,0,2.49,.32,1.52,.13)
   bake(g)
   const signal=group(parent,0,10.12,0)
   box(signal,p.milk,2.88,0,0,5.92,.71,.53,.08)
   box(signal,p.red,4.72,0,0,.93,.76,.57)
-  const red=light(parent,0,11.88,1.26,5.86,p.red)
-  const green=light(parent,0,8.63,1.26,5.86,0x53ffc2)
-  return (on,t)=>{signal.rotation.z=on?.72:.01;red.visible=!on;green.visible=on}
+  // Red while the outposts are waiting, amber when the train is due.
+  // The bag hitting the postbox releases the arm and clears the train.
+  return (on,t,reduce,a)=>{
+    const delivered=a.completed&&(reduce||a.phase!=='festival'||a.ending>=arrivalAt)
+    const aspect=delivered?2:on?1:0
+    for(let i=0;i<3;i++)lamps[i].visible=i===aspect
+    const k=reduce||a.phase!=='festival'?1:ramp(a.ending,arrivalAt,arrivalAt+.65)
+    signal.rotation.z=delivered?.01+.71*k:.01
+  }
 }
 function monument(parent,b){
   const root=group(parent,b.x,ground(b.x,b.z)-.12,b.z)
-  root.rotation.y=b.id===0?.35:b.d
+  root.rotation.y=b.id===0?axle.yaw:b.d
   if(b.id===0){
     const sail=blades(root)
-    return (on,t,reduce)=>{sail.rotation.z=.38+(on?t*(reduce?.072:.81):.1*Math.sin(t*.78))}
+    return (on,t,reduce,a)=>{sail.rotation.z=a.wheel}
   }
   if(b.id===1)return kiln(root)
   if(b.id===2)return ferry(root)
   if(b.id===3)return beacon(root)
   if(b.id===4)return tower(root)
-  if(b.id===5){
-    const bag=balloon(root,0xdf553d)
-    return (on,t)=>{bag.position.y=on?12+6.2*Math.sin(t*.34):1+.41*Math.sin(t*1.3);bag.rotation.z=.045*Math.sin(t*.94)}
-  }
+  if(b.id===5)return cloudCamp(root,b)
   return semaphore(root)
 }
 function postbox(g){
@@ -174,15 +90,19 @@ function hare(parent,number){
   oval(torso,fur,0,.51,0,.386,.515,.38)
   oval(torso,p.milk,0,.543,.14,.308,.353,.27)
   oval(torso,0xffffff,0,.398,-.37,.21,.19,.19)
-  let ears=[],paws=[]
+  const ears=[],paws=[],eyes=[]
+  const shade=shadow(parent,1.43,1.19,.58)
+  shade.position.y=.05
   for(const sign of [-1,1]){
     oval(torso,fur,sign*.24,.164,.097,.17,.154,.28)
     const ear=group(head,.194*sign,.237,.008)
     oval(ear,fur,0,.229,0,.124,.375,.102)
     oval(ear,0xf39992,0,.229,.079,.076,.268,.038)
     ears.push(ear)
-    oval(head,p.navy,.184*sign,.079,.38,.057,.073,.051)
-    oval(head,p.milk,.19*sign,.102,.422,.017,.025,.016,'light')
+    const eye=group(head,.184*sign,.079,.38)
+    oval(eye,p.navy,0,0,0,.057,.073,.051)
+    oval(eye,p.milk,.006*sign,.023,.042,.017,.025,.016,'light')
+    eyes.push(eye)
     oval(head,0xffb79c,.29*sign,-.029,.312,.067,.041,.043)
     const paw=group(torso,.311*sign,.68,.062)
     oval(paw,fur,.053*sign,-.105,.121,.115,.226,.135)
@@ -193,17 +113,42 @@ function hare(parent,number){
   oval(head,p.berry,0,-.029,.46,.054,.031,.023)
   oval(torso,stops[number].color,0,.8,0,.391,.113,.375)
   box(torso,stops[number].color,.215,.615,.33,.14,.416,.089,.037)
-  return (a,t,dance)=>{
-    const beat=t*4.91+number
-    root.position.y=dance?Math.max(0,Math.sin(beat))*.49:0
-    torso.rotation.z=.04*Math.sin(beat*.47)
+  let at=-500,active=false,turn=0,prior=-1
+  return (a,t,alive,reduced)=>{
+    const arrived=alive&&!active&&a.last===number&&a.postWait>0
+    if(arrived)at=t+arrivalAt
+    else if(!alive||prior>t)at=-500
+    active=alive
+    const d=t-at,dance=!reduced&&alive&&d>-.17&&d<2.83
+    const beat=t*(4.28+.123*number)+number,local=t+number*.81
     const r=root.parent
-    root.rotation.y=Math.atan2(a.x-r.position.x,a.z-r.position.z)
-    head.rotation.x=.08*Math.sin(beat*.38)-.18*Number(dance)
-    ears[0].rotation.z=.163+.138*Math.sin(beat*.64)
-    ears[1].rotation.z=-.175-.072*Math.sin(beat*.97)
-    paws[1].rotation.x=dance?-1.18+.68*Math.sin(beat*1.93):.15
-    paws[1].rotation.z=dance?1.14:0
+    const target=Math.atan2(a.x-r.position.x,a.z-r.position.z)
+    const dt=prior<0?1:Math.max(0,t-prior)
+    const angle=Math.atan2(Math.sin(target-turn),Math.cos(target-turn))
+    turn=dt>.35?target:turn+clamp(angle,-dt*4.8,dt*4.8)
+    prior=t
+    const flight=(!reduced&&d>0&&d<.52)?(1-(d/.26-1)**2):0
+    const bunched=dance?Math.sin(Math.PI*ramp(d,-.17,.051))+.71*Math.sin(Math.PI*ramp(d,.43,.69)):0
+    root.position.y=flight*.444
+    torso.scale.set(1+.063*bunched,1-.157*bunched+.05*flight,1+.084*bunched)
+    torso.rotation.z=reduced?0:.035*Math.sin(beat*.47)-.113*bunched
+    root.rotation.y=turn
+    shade.material.opacity=.59-.29*flight
+    const blink=ramp(Math.cos(local*(1.57+number*.074)),.996,1)
+    for(let eye of eyes)eye.scale.y=Math.max(.074,1-blink-.72*bunched)
+    const stretch=(alive&&d<0&&!reduced)?ramp(d,-.72,-.27):0
+    head.rotation.x=.045*Math.sin(beat*.38)-.36*stretch-.17*flight+.11*bunched
+    head.rotation.y=reduced?0:clamp(angle*.32,-.46,.46)
+    head.rotation.z=reduced?0:.081*Math.sin(beat*.314)-.14*stretch
+    const follow=dance?-.47*flight+.32*bunched+.23*Math.sin(25*(d-.52))*Math.exp(-6*Math.abs(d-.52)):0
+    ears[0].rotation.z=.163+.138*Math.sin(beat*.64)+follow
+    ears[1].rotation.z=-.175-.072*Math.sin(beat*.97)-follow
+    for(let ear of ears)ear.rotation.x=-.32*flight-.24*stretch
+    const wave=dance?ramp(d,.29,.66)*(1-ramp(d,2,2.8)):0
+    paws[0].rotation.x=.15-.83*flight
+    paws[0].rotation.z=-.72*flight
+    paws[1].rotation.x=.15-1.23*wave+.51*wave*Math.sin(beat*2)-.83*flight
+    paws[1].rotation.z=1.23*wave+.74*flight
   }
 }
 function pennants(parent,width,h){
@@ -249,22 +194,31 @@ function pennants(parent,width,h){
 }
 function cluster(world,book,s,decor){
   const root=group(world)
-  const chimneys=[],windows=[]
-  for(const c of book.cabins.filter(h=>h.owner===s.id)){
+  const chimneys=[],windows=[],sill=new Pools()
+  const lots=book.cabins.filter(h=>h.owner===s.id)
+  const far=remoteVillage(world,lots)
+  const doors=group(root)
+  for(const c of lots){
     const item=decor[c.style+(c.big?4:0)]
-    const q=group(root,c.x,ground(c.x,c.z)-.22,c.z)
+    const site=houseSite(c)
+    const q=group(root,c.x,site.y,c.z)
+    stoop(doors,c,site)
     q.rotation.y=c.d
+    sill.windows(item,q)
     q.add(item.shell.clone())
     const window=item.inside.clone();q.add(window);windows.push(window)
-    const centre=v(item.w*.54,item.chimY+1.4,-item.d*.27).applyAxisAngle(v(0,1,0),c.d)
+    const centre=v(item.w*.54,item.chimY+1.62,item.cz).applyAxisAngle(v(0,1,0),c.d)
     centre.add(q.position);chimneys.push(centre)
     if(c.big){
-      const label=group(q,0,3.39,item.d+1.08)
+      const label=group(q,0,4.461,item.d+1.284)
       box(label,p.ink,0,0,0,2.23,1.09,.19,.082)
       envelope(label,0,0,.119,1.36);bake(label)
     }
   }
-  const towerAnim=monument(root,book.towns[s.id])
+  bake(doors)
+  const warmth=sill.finish(root)
+  const outpost=group(world)
+  const towerAnim=monument(outpost,book.towns[s.id])
   const post=group(root,s.x,ground(s.x,s.z),s.z)
   const inbox=postbox(post)
   const glow=light(post,0,2.2,0,5.35,warm,.72)
@@ -280,13 +234,16 @@ function cluster(world,book,s,decor){
   for(let i=0;i<7;i++)bulbs.push(light(string,(i-3)*2.22,6.08+.097*(i-3)**2,0,2.32,0xffbb5b,.51))
   return (a,t,reduce,paint)=>{
     const dist=gap(a,s),alive=a.active.has(s.id),off=s.id===station&&a.next<station
-    root.visible=dist<327
+    root.visible=dist<316
+    far.visible=!root.visible
+    if(far.visible)far.material.uniforms.occupied.value=+(alive||s.id===station)
+    const ready=alive||s.id===station&&a.next>=station
+    towerAnim(ready,t,reduce,a,paint)
     if(!root.visible)return
     windAt(s.x,s.z,a.airClock,6,wind)
     if(dist<113)wave(t,wind,reduce)
-    const ready=alive||s.id===station&&a.next>=station
-    towerAnim(ready,t,reduce)
     for(let key of windows)key.visible=alive||s.id===station
+    warmth(a.night,dist<114&&(alive||s.id===station))
     glow.visible=alive||!off;glow.material.opacity=alive?.78:.4+.24*Math.cos(2.8*t)
     for(let o of bulbs)o.visible=alive
     invitation.visible=!alive&&!off
@@ -295,7 +252,7 @@ function cluster(world,book,s,decor){
     invitation.scale.setScalar(scale);invitation.rotation.y=Math.atan2(a.x-s.x,a.z-s.z)
     inbox.rotation.y=invitation.rotation.y
     mail.visible=dist<67
-    if(mail.visible)greet(a,t,alive&&!reduce)
+    if(mail.visible)greet(a,t,alive,reduce)
     if(alive&&dist<132&&!reduce){
       for(let chimney of chimneys)for(let j=0;j<9;j++){
         const phase=(t*.24+j/9)%1
@@ -307,14 +264,19 @@ function cluster(world,book,s,decor){
 const smoke=C(0xffe9cb),aqua=C(0x5effea),saffron=C(0xffbc39),frost=C(0xe5fcff)
 export function neighbourhoods(world,book){
   const models=Array.from({length:8},(_,i)=>cabin(i%4,i>3))
+  const inns=shore(world,book,models),flock=birds(world,book)
   const actors=stops.map(s=>cluster(world,book,s,models))
   const lamppost=postLamp()
-  const lamps=[]
+  const lamps=[],anchors=[],snowLight=new Pools()
   for(const k of [-1,1])for(let i=0;i<9;i++){
     const x=k*7.45,z=108+14.7*i
     lamps.push([x,ground(x,z),z,k===1?Math.PI:0])
+    snowLight.light(x-k*.51,z)
+    anchors.push(v(x-k*.51,ground(x,z)+2.75,z))
   }
   instances(world,lamppost,lamps,true)
+  const near=lantern(world,anchors),casts=snowLight.finish(world)
+  const glows=anchors.map(pos=>light(world,pos.x,pos.y,pos.z,4.22,0xffad48,.67))
   const coins=boots.map(b=>{
     const root=group(world,b.x,ground(b.x,b.z)+1.84,b.z)
     hoop(root,0xf09512,0,0,0,1.01,.139,'light')
@@ -326,14 +288,23 @@ export function neighbourhoods(world,book){
   const kites=vents.map(a=>({...a,y:ground(a.x,a.z)}))
   const balloonFleet=[]
   for(let i=0;i<3;i++){
-    const pod=balloon(world,[0xcb5430,0x207c86,0xce4157][i]);pod.scale.setScalar(.67+i*.12)
+    const pod=envelopeBalloon(world,[0xcb5430,0x207c86,0xce4157][i]);pod.scale.setScalar(.67+i*.12)
     balloonFleet.push(pod)
   }
   return (a,t,reduce,paint)=>{
+    inns(a)
+    flock(a,t,reduce,paint)
     for(let play of actors)play(a,t,reduce,paint)
+    casts(a.night)
+    for(let spr of glows){
+      const d=gap(spr.position,a)
+      spr.visible=d<82
+      spr.material.opacity=(.26+.63*a.night)*(1-ramp(d,45,82))
+    }
+    near(a.x,a.y+1,a.z,a.night)
     for(const {root,b} of coins){
       const d=gap(b,a)
-      root.visible=!a.found.has(b.id)&&d<152
+      root.visible=!a.course&&!a.found.has(b.id)&&d<152
       if(root.visible){
         root.position.y=ground(b.x,b.z)+1.82+.24*Math.sin(2.35*t+b.id)
         root.rotation.y=Math.atan2(a.x-b.x,a.z-b.z)+.42*Math.sin(t*2.21)
@@ -343,7 +314,7 @@ export function neighbourhoods(world,book){
         }
       }
     }
-    for(const k of kites){
+    if(!a.course)for(const k of kites){
       if(k.by>=0&&!a.active.has(k.by)||gap(k,a)>118)continue
       for(let j=0;j<38;j++){
         const f=(j/38+.43*t)%1,th=f*8.3+j*3.13+t
@@ -352,8 +323,8 @@ export function neighbourhoods(world,book){
       }
     }
     for(const [i,g] of balloonFleet.entries()){
-      const yaw=1.22+i*1.984+t*.006
-      g.position.set(Math.cos(yaw)*187,52+14*i+4*Math.sin(.32*t+i),Math.sin(yaw)*187)
+      const yaw=1.22+i*1.984+(reduce?0:t*.006)
+      g.position.set(Math.cos(yaw)*187,52+14*i+(reduce?0:4*Math.sin(.32*t+i)),Math.sin(yaw)*187)
       g.rotation.z=reduce?0:.037*Math.sin(t*.8+i)+.013*a.breeze.x
       g.rotation.x=reduce?0:-.012*a.breeze.z
     }
